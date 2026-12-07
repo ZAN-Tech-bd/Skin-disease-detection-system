@@ -1,0 +1,9 @@
+tensorflow==2.22.0
+streamlit==1.65.0
+pillow==12.3.0
+numpy==2.2.6
+scikit-learn==1.7.2
+matplotlib==3.10.9
+pandas==2.3.3
+huggingface_hub==2.6.0
+pyarrow==25.0.1
