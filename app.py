@@ -1,8 +1,9 @@
-import json
 import numpy as np
 import streamlit as st
-import tensorflow as tf
-from PIL import Image, ImageOps
+import torch
+from PIL import Image
+
+import common
 
 st.set_page_config(page_title="Skin Check", page_icon=":material/dermatology:", layout="centered")
 
@@ -60,26 +61,18 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner="Loading model…")
 def load_assets():
-    model = tf.keras.models.load_model("skin_model.keras")
-    with open("class_names.json", "r") as f:
-        class_names = json.load(f)
-    return model, class_names
+    model, class_names, size = common.load_checkpoint()
+    return model, class_names, size
 
 
 def friendly(name):
     return FRIENDLY.get(name, (name, ""))
 
 
-def predict(image, model):
-    image = ImageOps.exif_transpose(image).convert("RGB")
-    arr = np.expand_dims(np.array(image.resize((224, 224)), dtype=np.float32), 0)
-    return model.predict(arr, verbose=0)[0]
-
-
 try:
-    model, class_names = load_assets()
+    model, class_names, img_size = load_assets()
 except Exception:
-    st.error("Model files not found. Run `python train.py` first (see README).")
+    st.error("Model file `skin_model.pt` not found. Run `python train.py` first (see README).")
     st.stop()
 
 st.markdown('<p class="title"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:8px"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M12 8v6M9 11h6"/></svg>Skin Check</p>', unsafe_allow_html=True)
@@ -96,7 +89,7 @@ if source is not None:
     st.image(image, use_container_width=True)
 
     with st.spinner("Analyzing…"):
-        probs = predict(image, model)
+        probs = common.predict_image(model, img_size, image)
 
     order = np.argsort(probs)[::-1]
     top = int(order[0])

@@ -1,9 +1,12 @@
-tensorflow==2.22.0
+# NOTE: setup.bat / setup.sh install the GPU build of torch first when an NVIDIA GPU is found.
+torch>=2.4
+torchvision>=0.19
+timm==1.0.31
 streamlit==1.65.0
-pillow==12.3.0
-numpy==2.2.6
-scikit-learn==1.7.2
-matplotlib==3.10.9
-pandas==2.3.3
-huggingface_hub==2.6.0
-pyarrow==25.0.1
+pillow>=11
+numpy>=1.26
+scikit-learn>=1.5
+matplotlib>=3.8
+pandas>=2.2
+huggingface_hub>=0.30
+pyarrow>=17

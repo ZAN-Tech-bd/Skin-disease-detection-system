@@ -1,99 +1,145 @@
-import json
+"""Train a skin-disease classifier (PyTorch + timm), GPU if available.
+
+Recipe (all aimed at higher accuracy than the first TensorFlow baseline):
+  * ConvNeXt-Tiny pre-trained on ImageNet-22k (stronger transfer features than EfficientNetB0)
+  * full fine-tuning with differential learning rates (small for backbone, larger for new head)
+  * AdamW + weight decay, 1-epoch warm-up then cosine decay
+  * strong augmentation: RandomResizedCrop, flips, rotation, colour jitter, TrivialAugment,
+    RandomErasing + Mixup / CutMix with label smoothing
+  * sqrt-inverse-frequency sampling for class imbalance
+  * EMA (exponential moving average) of weights, mixed precision (AMP)
+  * best checkpoint chosen on a held-out validation split (test set is never touched)
+Usage: python train.py [--epochs 30] [--arch convnext_tiny.fb_in22k_ft_in1k] [--size 224] [--batch 32]
+"""
+import argparse, copy, json, math, os, time
 import numpy as np
-import tensorflow as tf
-from tensorflow.keras import layers, models, callbacks
-from sklearn.utils.class_weight import compute_class_weight
+import torch
+import torch.nn as nn
+from torch.utils.data import WeightedRandomSampler
+from torchvision import datasets, transforms as T
+import common
+from common import ImageList, ThreadLoader
 
-TRAIN_DIR = "dataset/train"
-TEST_DIR = "dataset/test"
-IMG_SIZE = (224, 224)
-BATCH_SIZE = 32
 
-# 1. Load Training, Validation, and Test Datasets
-train_ds = tf.keras.utils.image_dataset_from_directory(
-    TRAIN_DIR, validation_split=0.2, subset="training", seed=42,
-    image_size=IMG_SIZE, batch_size=BATCH_SIZE)
-val_ds = tf.keras.utils.image_dataset_from_directory(
-    TRAIN_DIR, validation_split=0.2, subset="validation", seed=42,
-    image_size=IMG_SIZE, batch_size=BATCH_SIZE)
+def main():
+    # heavy imports live here so DataLoader worker processes (Windows 'spawn') stay light
+    from timm.data import Mixup
+    from timm.loss import SoftTargetCrossEntropy
+    from sklearn.model_selection import train_test_split
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--arch", default=common.DEFAULT_ARCH)
+    ap.add_argument("--size", type=int, default=common.DEFAULT_SIZE)
+    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--lr", type=float, default=1e-4, help="backbone LR (head uses 10x)")
+    ap.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 2), help="loader threads")
+    ap.add_argument("--patience", type=int, default=8)
+    a = ap.parse_args()
 
-class_names = train_ds.class_names
-num_classes = len(class_names)
-print("Classes:", class_names)
+    torch.manual_seed(42); np.random.seed(42)
+    device = common.get_device()
+    print("Device:", device, torch.cuda.get_device_name(0) if device.type == "cuda" else "(CPU - slow)")
 
-# Save class names so Streamlit uses the exact same label order
-with open("class_names.json", "w") as f:
-    json.dump(class_names, f)
+    train_tf = T.Compose([
+        T.RandomResizedCrop(a.size, scale=(0.5, 1.0), ratio=(0.8, 1.25)),
+        T.RandomHorizontalFlip(), T.RandomVerticalFlip(), T.RandomRotation(20),
+        T.TrivialAugmentWide(),
+        T.ColorJitter(0.2, 0.2, 0.15, 0.02),
+        T.ToTensor(), T.Normalize(common.MEAN, common.STD),
+        T.RandomErasing(p=0.25, scale=(0.02, 0.15)),
+    ])
+    folder = datasets.ImageFolder("dataset/train")
+    class_names = folder.classes
+    json.dump(class_names, open("class_names.json", "w"))
+    targets = np.array(folder.targets)
 
-# 2. Class weights to handle imbalanced folders (computed from file counts, no extra decoding pass)
-import os
-counts = np.array([len(os.listdir(os.path.join(TRAIN_DIR, c))) for c in class_names])
-train_labels = np.repeat(np.arange(num_classes), counts)
-weights = compute_class_weight(class_weight="balanced",
-                               classes=np.arange(num_classes), y=train_labels)
-class_weights = dict(enumerate(weights))
+    # 90 / 10 stratified split of dataset/train -> train / validation
+    tr_idx, va_idx = train_test_split(np.arange(len(targets)), test_size=0.10,
+                                      stratify=targets, random_state=42)
+    print(f"Classes: {len(class_names)} | train {len(tr_idx)} | val {len(va_idx)}")
 
-AUTOTUNE = tf.data.AUTOTUNE
-train_ds = train_ds.shuffle(1000).prefetch(AUTOTUNE)
-val_ds = val_ds.prefetch(AUTOTUNE)
+    # Class imbalance: sample with weight ~ 1/sqrt(class count)
+    counts = np.bincount(targets[tr_idx], minlength=len(class_names))
+    w = (1.0 / np.sqrt(counts))[targets[tr_idx]]
+    sampler = WeightedRandomSampler(torch.tensor(w, dtype=torch.double), len(tr_idx), replacement=True)  # yields positions in tr_idx
 
-# 3. Build Transfer Learning Model (EfficientNetB0)
-data_augmentation = models.Sequential([
-    layers.RandomFlip("horizontal_and_vertical"),
-    layers.RandomRotation(0.2),
-    layers.RandomZoom(0.15),
-    layers.RandomContrast(0.15),
-])
+    train_ds = ImageList(folder.samples, train_tf, a.size)
+    val_ds = ImageList(folder.samples, common.eval_transform(a.size), a.size)
+    train_dl = ThreadLoader(train_ds, a.batch, lambda: tr_idx[list(sampler)], a.workers, drop_last=True)
+    train_dl._n = len(tr_idx)
+    val_dl = ThreadLoader(val_ds, a.batch * 2, lambda: va_idx, a.workers)
+    val_dl._n = len(va_idx)
 
-base_model = tf.keras.applications.EfficientNetB0(
-    include_top=False, weights="imagenet", input_shape=(224, 224, 3))
-base_model.trainable = False
+    model = common.build_model(a.arch, len(class_names)).to(device)
+    ema = copy.deepcopy(model).eval()
+    for p in ema.parameters():
+        p.requires_grad_(False)
 
-inputs = layers.Input(shape=(224, 224, 3))
-x = data_augmentation(inputs)
-x = base_model(x, training=False)
-x = layers.GlobalAveragePooling2D()(x)
-x = layers.BatchNormalization()(x)
-x = layers.Dropout(0.3)(x)
-outputs = layers.Dense(num_classes, activation="softmax")(x)
-model = models.Model(inputs, outputs)
+    head_names = {n for n, _ in model.named_parameters() if n.startswith(("head.fc", "head.norm", "fc.", "classifier."))}
+    head = [p for n, p in model.named_parameters() if n in head_names]
+    body = [p for n, p in model.named_parameters() if n not in head_names]
+    opt = torch.optim.AdamW([{"params": body, "lr": a.lr}, {"params": head, "lr": a.lr * 10}],
+                            weight_decay=0.05)
+    base_lrs = [a.lr, a.lr * 10]
+    steps_per_epoch = len(train_dl); total = a.epochs * steps_per_epoch; warm = steps_per_epoch
+    scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
+    mix = Mixup(mixup_alpha=0.2, cutmix_alpha=1.0, prob=0.8, switch_prob=0.5,
+                label_smoothing=0.1, num_classes=len(class_names))
+    crit = SoftTargetCrossEntropy()
 
-def make_callbacks(patience=5, best=None):
-    # `best` lets stage 2 only overwrite the saved model if it beats stage 1
-    return [
-        callbacks.ModelCheckpoint("skin_model.keras", save_best_only=True, monitor="val_loss",
-                                  initial_value_threshold=best),
-        callbacks.EarlyStopping(patience=patience, restore_best_weights=True, monitor="val_loss"),
-    ]
+    @torch.no_grad()
+    def evaluate(m):
+        m.eval(); correct = n = 0; loss = 0.0
+        for x, y in val_dl:
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
+                out = m(x).float()
+            loss += nn.functional.cross_entropy(out, y, reduction="sum").item()
+            correct += (out.argmax(1) == y).sum().item(); n += len(y)
+        return correct / n, loss / n
 
-history = {}
-def record(h, stage):
-    for k, v in h.history.items():
-        history.setdefault(k, []).extend([float(i) for i in v])
-    history.setdefault("stage", []).extend([stage] * len(h.history["loss"]))
-    with open("reports_history.json", "w") as f:
-        json.dump(history, f)
+    hist = {"train_loss": [], "val_accuracy": [], "val_loss": [], "ema_val_accuracy": [], "ema_val_loss": []}
+    best, bad, step = 0.0, 0, 0
+    for ep in range(1, a.epochs + 1):
+        model.train(); t0 = time.time(); run = 0.0
+        for x, y in train_dl:
+            lr_scale = (step + 1) / warm if step < warm else 0.5 * (1 + math.cos(math.pi * (step - warm) / (total - warm)))
+            for g, b in zip(opt.param_groups, base_lrs):
+                g["lr"] = b * max(lr_scale, 0.01)
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            x, ys = mix(x, y)
+            with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
+                loss = crit(model(x).float(), ys)
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt); nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+            scaler.step(opt); scaler.update()
+            decay = min(0.999, (1 + step) / (10 + step))
+            with torch.no_grad():
+                for pe, pm in zip(ema.parameters(), model.parameters()):
+                    pe.mul_(decay).add_(pm.detach(), alpha=1 - decay)
+                for be, bm in zip(ema.buffers(), model.buffers()):
+                    be.copy_(bm)
+            run += loss.item(); step += 1
+        va, vl = evaluate(model); eva, evl = evaluate(ema)
+        for k, v in zip(hist, [run / steps_per_epoch, va, vl, eva, evl]):
+            hist[k].append(float(v))
+        json.dump(hist, open("reports_history.json", "w"))
+        print(f"Epoch {ep:02d}/{a.epochs} | {time.time()-t0:.0f}s | train loss {run/steps_per_epoch:.3f} | "
+              f"val acc {va:.3f} | EMA val acc {eva:.3f}", flush=True)
+        score, src = (eva, ema) if eva >= va else (va, model)
+        if score > best:
+            best, bad = score, 0
+            torch.save({"arch": a.arch, "img_size": a.size, "class_names": class_names,
+                        "state_dict": copy.deepcopy(src.state_dict()), "val_accuracy": best},
+                       common.MODEL_PATH)
+            print(f"  saved {common.MODEL_PATH} (val acc {best:.4f})", flush=True)
+        else:
+            bad += 1
+            if bad >= a.patience:
+                print("Early stopping."); break
+    print(f"Done. Best validation accuracy: {best:.4f}. Now run: python evaluate.py")
 
-# 4. Stage 1: Train Classification Head
-print("\n--- Training Classification Head ---")
-model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
-              loss="sparse_categorical_crossentropy", metrics=["accuracy"])
-record(model.fit(train_ds, validation_data=val_ds, epochs=5,
-                 class_weight=class_weights, callbacks=make_callbacks()), 1)
-best_val = min(history["val_loss"])
 
-# 5. Stage 2: Fine-Tune Top Layers
-print("\n--- Fine-Tuning Top Layers ---")
-base_model.trainable = True
-for layer in base_model.layers[:int(len(base_model.layers) * 0.5)]:
-    layer.trainable = False
-# keep BatchNorm layers frozen (standard practice; avoids the accuracy collapse seen with them unfrozen)
-for layer in base_model.layers:
-    if isinstance(layer, layers.BatchNormalization):
-        layer.trainable = False
-model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=1e-4),
-              loss="sparse_categorical_crossentropy", metrics=["accuracy"])
-record(model.fit(train_ds, validation_data=val_ds, epochs=15,
-                 class_weight=class_weights, callbacks=make_callbacks(4, best_val)), 2)
-
-print("Saved skin_model.keras and class_names.json. Now run: python evaluate.py")
+if __name__ == "__main__":
+    main()

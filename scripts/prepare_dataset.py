@@ -1,6 +1,6 @@
 """Download the DermNet mirror (Hugging Face) and export it to dataset/train|test/<class>/*.jpg
 Usage: python scripts/prepare_dataset.py [project_root] [--keep-raw]"""
-import io, os, re, sys
+import io, os, sys
 from huggingface_hub import snapshot_download
 import pyarrow.parquet as pq
 from PIL import Image

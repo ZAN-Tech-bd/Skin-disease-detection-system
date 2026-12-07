@@ -84,3 +84,6 @@ Thumbs.db
 # Local extras
 _hf_raw/
 streamlit_log.txt
+
+baseline_tensorflow/skin_model.keras
+*.pt
