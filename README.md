@@ -2,7 +2,7 @@
 
 A deep-learning project that classifies a skin photo into one of **23 skin-condition categories** (DermNet), with a **Streamlit web app** where you drag & drop an image and see the predicted condition, confidence and the full probability breakdown.
 
-> **Disclaimer:** educational / research prototype only. It is **not** a medical device and must not be used for diagnosis. Test accuracy is ~72 % (see [Results](#7-results)).
+> **Disclaimer:** educational / research prototype only. It is **not** a medical device and must not be used for diagnosis. Test accuracy is ~77 % (see [Results](#7-results)).
 
 ---
 
@@ -31,12 +31,12 @@ Downloads DermNet (~1.5 GB, ~10 min) and arranges it into `dataset/train/` and `
 |---|---|
 | `.venv\Scripts\python.exe scripts\prepare_dataset.py` | `.venv/bin/python scripts/prepare_dataset.py` |
 
-### Step 4 – Train the model
-About 50 min on an NVIDIA RTX 3060 Ti GPU (CPU-only PCs are much slower, see section 5). Creates `skin_model.pt` and `class_names.json`.
+### Step 4 – Train the models
+Trains the four models of the hybrid ensemble one after another (about **4 hours** on an NVIDIA RTX 3060 Ti; see section 5 for CPU-only PCs). Creates `models/*.pt` and `class_names.json`.
 
 | Windows | Linux / macOS |
 |---|---|
-| `.venv\Scripts\python.exe train.py` | `.venv/bin/python train.py` |
+| `.venv\Scripts\python.exe train_all.py` | `.venv/bin/python train_all.py` |
 
 ### Step 5 – Test the model and generate reports
 Writes accuracy / precision / recall numbers and graphs into `reports/`.
@@ -58,7 +58,7 @@ git clone https://github.com/ZAN-Tech-bd/Skin-disease-detection-system.git
 cd Skin-disease-detection-system
 setup.bat
 .venv\Scripts\python.exe scripts\prepare_dataset.py
-.venv\Scripts\python.exe train.py
+.venv\Scripts\python.exe train_all.py
 .venv\Scripts\python.exe evaluate.py
 run_app.bat
 ```
@@ -69,12 +69,12 @@ git clone https://github.com/ZAN-Tech-bd/Skin-disease-detection-system.git
 cd Skin-disease-detection-system
 bash setup.sh
 .venv/bin/python scripts/prepare_dataset.py
-.venv/bin/python train.py
+.venv/bin/python train_all.py
 .venv/bin/python evaluate.py
 bash run_app.sh
 ```
 
-Already have a trained `skin_model.pt` and `class_names.json` (copied from another PC)? Put them in the project folder, do Steps 1, 2 and 6, and skip Steps 3–4.
+Already have the trained `models/` folder and `class_names.json` (copied from another PC)? Put them in the project folder, do Steps 1, 2 and 6, and skip Steps 3–4.
 
 ---
 
@@ -101,7 +101,8 @@ Skin-disease-detection-system/
 │   └── test/<class name>/*.jpg     2,334 images, 23 class folders
 ├── scripts/
 │   └── prepare_dataset.py       # downloads dataset and builds dataset/train + dataset/test
-├── train.py                     # trains the model (PyTorch) -> skin_model.pt + class_names.json
+├── train.py                     # trains ONE model (PyTorch) -> models/<name>.pt
+├── train_all.py                 # trains all 4 ensemble models in sequence
 ├── evaluate.py                  # tests the model on dataset/test -> reports/
 ├── app.py                       # Streamlit web app
 ├── requirements.txt             # pinned Python packages
@@ -109,7 +110,7 @@ Skin-disease-detection-system/
 ├── run_app.bat / run_app.sh     # one-command app launcher
 ├── class_names.json             # class order used by the model (created by train.py)
 ├── common.py                    # shared model / preprocessing / prediction code
-├── skin_model.pt                # trained model (created by train.py, not in git)
+├── models/                      # trained models *.pt + ensemble.json weights (not in git)
 ├── baseline_tensorflow/         # first version (EfficientNetB0, TensorFlow) kept for comparison
 └── reports/                     # graphs + metrics (created by evaluate.py)
 ```
@@ -132,27 +133,43 @@ HAM10000 (https://www.kaggle.com/datasets/kmader/skin-cancer-mnist-ham10000) als
 
 ## 3. Model and algorithms
 
+### Hybrid ensemble (CNN + Transformer)
+The final predictor is a **hybrid ensemble of four ImageNet-22k pre-trained networks** from two different architecture families. Each model is fine-tuned separately; at prediction time their class probabilities are combined by **weighted soft voting**.
+
+| Model | Family | Params | Input | Test accuracy alone | Ensemble weight |
+|---|---|---|---|---|---|
+| Swin-Base (`swin_base_patch4_window7_224.ms_in22k_ft_in1k`) | Transformer (shifted windows) | 88 M | 224 | 76.2 % | 0.5 |
+| Swin-Small (`swin_small_patch4_window7_224.ms_in22k_ft_in1k`) | Transformer | 50 M | 224 | 74.3 % | 0.3 |
+| ConvNeXt-Tiny (`convnext_tiny.fb_in22k_ft_in1k`) | Modern CNN | 28 M | 224 | 72.2 % | 0.1 |
+| EfficientNetV2-S (`tf_efficientnetv2_s.in21k_ft_in1k`) | CNN (NAS-designed) | 21 M | 288 | 68.7 % | 0.1 |
+| **Hybrid ensemble** | | | | **77.3 %** | |
+
+The ensemble weights are chosen by a grid search that minimises log-loss on the **validation split only** (stored in `models/ensemble.json`). The test set is never used for any choice. Combining CNNs (local texture features) with Swin Transformers (global context) makes the models' errors partly independent, which is why the ensemble beats every single model.
+
+### Training recipe (same for every model, `train.py`)
 | Component | Detail |
 |---|---|
-| Task | Multi-class image classification (23 classes) |
 | Framework | PyTorch + [timm](https://github.com/huggingface/pytorch-image-models); CUDA GPU used automatically when available |
-| Model | **ConvNeXt-Tiny** (`convnext_tiny.fb_in22k_ft_in1k`), 28 M parameters, pre-trained on ImageNet-22k then ImageNet-1k (transfer learning) |
-| Input | 224 × 224 RGB, ImageNet mean/std normalisation |
-| Fine-tuning | **All layers trained** with differential learning rates: backbone 1e-4, new classifier head 1e-3 |
+| Fine-tuning | **All layers trained**, differential learning rates: backbone 1e-4, new classifier head 1e-3 |
 | Optimiser | AdamW, weight decay 0.05, gradient clipping 2.0 |
-| LR schedule | 1 epoch linear warm-up, then cosine decay to ~0 over 30 epochs |
-| Augmentation (train only) | RandomResizedCrop (scale 0.5–1), horizontal + vertical flip, rotation ±20°, TrivialAugmentWide, colour jitter, RandomErasing |
-| Mixup / CutMix | probability 0.8 (alpha 0.2 / 1.0), plus label smoothing 0.1, loss = soft-target cross-entropy |
+| LR schedule | 1 epoch linear warm-up, then cosine decay |
+| Augmentation (train only) | RandomResizedCrop (scale 0.5-1), horizontal + vertical flip, rotation +-20 degrees, TrivialAugmentWide, colour jitter, RandomErasing |
+| Mixup / CutMix | probability 0.8 (alpha 0.2 / 1.0) with label smoothing 0.1, soft-target cross-entropy |
 | Regularisation | Dropout 0.3 before the classifier, stochastic depth 0.1 |
 | Class imbalance | Weighted sampling with weight 1/sqrt(class count) |
 | EMA | Exponential moving average of the weights (decay up to 0.999); the better of raw / EMA weights is saved |
 | Precision | Mixed precision (AMP, fp16) on GPU |
-| Validation | 10 % stratified split of `dataset/train` (seed 42), used to pick the best epoch and for early stopping (patience 8). **The test set is never used for training or model selection** |
-| Inference | Test-time augmentation: average of the image and its horizontal flip |
+| Validation | 10 % stratified split of `dataset/train` (seed 42) picks the best epoch (early stopping patience 8) |
+| Inference | Test-time augmentation: average of the image and its horizontal flip, then weighted soft voting over the models |
 
-**Why this beats the first version.** The first version (EfficientNetB0 on TensorFlow, frozen backbone then partial fine-tune) reached 50.9 % test accuracy. The new recipe uses a stronger pre-trained backbone, trains the whole network, and adds Mixup/CutMix, label smoothing, EMA, cosine schedule and TTA. Together this raised test accuracy to **72.2 %** (+21 points). The old code and its reports are kept in `baseline_tensorflow/`.
+### Accuracy history
+| Version | Test accuracy |
+|---|---|
+| 1. EfficientNetB0, TensorFlow, frozen backbone + partial fine-tune (`baseline_tensorflow/`) | 50.9 % |
+| 2. ConvNeXt-Tiny, full fine-tune + Mixup/CutMix/EMA/TTA | 72.2 % |
+| 3. **Hybrid ensemble of 4 models (current)** | **77.3 %** |
 
-**Metrics reported:** accuracy, top-3 / top-5 accuracy, per-class precision / recall / F1, macro and weighted averages, confusion matrix, confidence histogram, training curves.
+**Metrics reported:** accuracy, top-3 / top-5 accuracy, per-class precision / recall / F1, macro and weighted averages, confusion matrix, confidence histogram, training curves, model comparison chart.
 
 ## 4. Setup on any PC (.venv)
 
@@ -196,15 +213,19 @@ python scripts/prepare_dataset.py
 ```
 This creates `dataset/train/` and `dataset/test/` with one folder per class. (Add `--keep-raw` to keep the downloaded parquet files in `_hf_raw/`; by default they are deleted.)
 
-**Step 3 – Train:**
+**Step 3 – Train all four models:**
 ```bash
-python train.py
+python train_all.py
 ```
-Outputs: `skin_model.pt`, `class_names.json`, `reports_history.json` (used for the training-curve graph).
+Outputs: `models/convnext_tiny.pt`, `models/swin_small.pt`, `models/efficientnetv2_s.pt`, `models/swin_base.pt`, `class_names.json`, `reports/history_<model>.json`. Models that already exist in `models/` are skipped, so an interrupted run can simply be restarted. `python train_all.py --epochs-scale 0.2` does a quick test run.
 
-Optional arguments: `python train.py --epochs 30 --batch 32 --size 224 --arch convnext_tiny.fb_in22k_ft_in1k`. The model weights (~110 MB) are downloaded automatically on the first run.
+Train a single model (or your own choice from [timm](https://huggingface.co/timm)):
+```bash
+python train.py --arch swin_base_patch4_window7_224.ms_in22k_ft_in1k --name swin_base --epochs 25 --batch 24
+```
+Pre-trained weights (~100-350 MB each) are downloaded automatically on first use.
 
-Training time (30 epochs): about **50 minutes on an RTX 3060 Ti** (~100 s per epoch). On a CPU-only PC expect several hours; use `--epochs 10` or fewer classes for a quick try.
+Training time on an RTX 3060 Ti: ConvNeXt-Tiny ~50 min, Swin-Small ~60 min, EfficientNetV2-S ~75 min, Swin-Base ~65 min, **about 4 hours in total**. On a CPU-only PC it takes days: use a GPU PC, or `--epochs-scale 0.2`, or just copy the trained `models/` folder.
 
 **GPU:** `setup.bat` / `setup.sh` detect an NVIDIA GPU (via `nvidia-smi`) and install the CUDA build of PyTorch automatically, on Windows and Linux alike. Check with:
 ```bash
@@ -217,7 +238,7 @@ It must print `True` for GPU training. On a PC without NVIDIA GPU training runs 
 
 **Step 4 – Evaluate** (section 6).
 
-> `skin_model.pt` is not stored in git (`.gitignore`). To use the same trained model on another PC, copy `skin_model.pt` and `class_names.json` into the project folder (skip training), or train again with the steps above.
+> `models/*.pt` is not stored in git (`.gitignore`). To use the same trained models on another PC, copy the whole `models/` folder and `class_names.json` into the project folder (skip training), or train again with the steps above.
 
 ## 6. Evaluate the model and generate reports
 
@@ -238,40 +259,41 @@ Runs the model on `dataset/test/` and writes into `reports/`:
 
 ## 7. Results
 
-Final model (ConvNeXt-Tiny), evaluated on the **2,334 unseen test images** (with flip TTA):
+Final **hybrid ensemble**, evaluated on the **2,334 unseen test images** (flip TTA):
 
-| Metric | New model (PyTorch) | First version (TensorFlow) |
-|---|---|---|
-| **Accuracy** | **72.2 %** | 50.9 % |
-| Top-3 accuracy | 88.6 % | 73.0 % |
-| Top-5 accuracy | 92.6 % | 82.4 % |
-| Macro precision / recall / F1 | 0.70 / 0.70 / 0.70 | 0.49 / 0.51 / 0.49 |
-| Weighted precision / recall / F1 | 0.72 / 0.72 / 0.72 | 0.54 / 0.51 / 0.51 |
-| Random-guess baseline | 4.3 % (1/23) | 4.3 % |
+| Metric | Hybrid ensemble | ConvNeXt-Tiny only | First version (TensorFlow) |
+|---|---|---|---|
+| **Accuracy** | **77.3 %** | 72.2 % | 50.9 % |
+| Top-3 accuracy | 91.9 % | 88.6 % | 73.0 % |
+| Top-5 accuracy | 94.8 % | 92.6 % | 82.4 % |
+| Macro precision / recall / F1 | 0.75 / 0.76 / 0.75 | 0.70 / 0.70 / 0.70 | 0.49 / 0.51 / 0.49 |
+| Weighted precision / recall / F1 | 0.77 / 0.77 / 0.77 | 0.72 / 0.72 / 0.72 | 0.54 / 0.51 / 0.51 |
+| Random-guess baseline | 4.3 % | 4.3 % | 4.3 % |
 
-Training run: 30 epochs, best validation accuracy 69.9 % (validation is a 10 % split of the training folder; the test accuracy is higher because of flip TTA).
+Single models on the same test set: Swin-Base 76.2 %, Swin-Small 74.3 %, ConvNeXt-Tiny 72.2 %, EfficientNetV2-S 68.7 % (see `reports/model_comparison.png`).
 
-Per-class F1 (test set):
+Per-class F1 of the ensemble (test set):
 
 | Best | F1 | Weakest | F1 |
 |---|---|---|---|
-| Acne and Rosacea | 0.86 | Lupus / Connective Tissue | 0.49 |
-| Nail Fungus / Nail Disease | 0.83 | Cellulitis / Impetigo / Bacterial | 0.52 |
-| Melanoma / Nevi / Moles | 0.81 | Exanthems and Drug Eruptions | 0.54 |
-| Urticaria (Hives) | 0.78 | Bullous Disease | 0.63 |
-| Seborrheic Keratoses / Benign Tumors | 0.77 | Light Diseases / Pigmentation | 0.63 |
+| Acne and Rosacea | 0.90 | Lupus / Connective Tissue | 0.59 |
+| Urticaria (Hives) | 0.89 | Cellulitis / Impetigo / Bacterial | 0.60 |
+| Melanoma / Nevi / Moles | 0.84 | Exanthems and Drug Eruptions | 0.65 |
+| Nail Fungus / Nail Disease | 0.83 | Light Diseases / Pigmentation | 0.71 |
+| Seborrheic Keratoses / Benign Tumors | 0.78 | Bullous Disease | 0.75 |
 
 Full table: `reports/classification_report.txt`. Graphs: `reports/*.png`. The first version's reports are in `baseline_tensorflow/reports/`.
 
+![Model comparison](reports/model_comparison.png)
 ![Training curves](reports/training_curves.png)
 ![Confusion matrix](reports/confusion_matrix.png)
 ![Per-class metrics](reports/per_class_metrics.png)
 
-**How to read it:** many DermNet classes look alike (for example eczema, atopic dermatitis and psoriasis), so exact-match accuracy is ~72 %, but the correct disease is among the model's top-3 guesses ~89 % of the time. The app therefore shows the top result plus the next two possibilities. Treat low-confidence results as unreliable. This is a research prototype, not a medical device.
+**How to read it:** many DermNet classes look alike (for example eczema, atopic dermatitis and psoriasis), so exact-match accuracy is ~77 %, but the correct disease is among the top-3 guesses ~92 % of the time. The app therefore shows the top result plus the next two possibilities. Treat low-confidence results as unreliable. This is a research prototype, not a medical device.
 
 ## 8. Run the web app and how to use it
 
-The app needs `skin_model.pt` and `class_names.json` in the project folder (created by training, section 5).
+The app needs the `models/` folder and `class_names.json` in the project folder (created by training, section 5).
 
 **Start the app**
 
@@ -304,17 +326,18 @@ The layout is responsive and works on phones, tablets and desktops, in light or 
 | Problem | Fix |
 |---|---|
 | `python` not found / old Python | Install Python 3.10–3.12 (64-bit); on Windows tick "Add to PATH" |
-| App error: `skin_model.pt not found` | Run `python train.py` first, or copy the model + `class_names.json` into the project folder |
+| App error: model files not found | Run `python train.py` first, or copy the `models/` folder + `class_names.json` into the project folder |
 | `No such file or directory: dataset/train` | Run `python scripts/prepare_dataset.py` from the project root |
 | Training is slow / `torch.cuda.is_available()` is `False` | No NVIDIA GPU, or the CPU build of PyTorch was installed. Re-run `setup.bat` / `setup.sh` on the GPU PC, or install the CUDA build: `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128` |
 | `The paging file is too small` (Windows) | Windows ran out of virtual memory. Close other heavy programs or stop leftover Python processes (`Get-Process python`), and/or enlarge the page file (System > Advanced > Performance > Virtual memory) |
-| `CUDA out of memory` | Lower the batch size: `python train.py --batch 16` |
+| `CUDA out of memory` | `train_all.py` retries automatically with half the batch size; for a single model use e.g. `python train.py --batch 8` |
 | Port 8501 busy | `streamlit run app.py --server.port 8502` |
 | Hugging Face download is slow / interrupted | Run `prepare_dataset.py` again; downloaded files are resumed |
 
 ## 10. Improving accuracy
 
-- Use a larger backbone or resolution: `python train.py --arch convnext_small.fb_in22k_ft_in1k --size 288` (needs more GPU memory and time).
-- Train longer (`--epochs 50`) or ensemble several models.
+- Add more models to the ensemble (for example `eva02` / `beit_base` / a 384-px Swin): train with `train.py --arch ... --name ...`, then `python evaluate.py` re-tunes the weights automatically.
+- Use higher resolution (`--size 288` for CNNs) or train longer (`--epochs 50`).
+- Train on train + validation data for the final model once the recipe is fixed.
 - Merge confusing classes, or add more data (e.g. HAM10000 for pigmented lesions).
 - For a real clinical-grade system: clinically validated datasets, patient-level splits and expert evaluation are required.

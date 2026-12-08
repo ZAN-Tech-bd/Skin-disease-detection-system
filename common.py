@@ -1,11 +1,15 @@
-"""Shared helpers: model building, checkpoint loading, preprocessing, prediction."""
+"""Shared helpers: model building, checkpoint loading, preprocessing, ensemble prediction."""
+import glob
 import json
 import math
+import os
+import numpy as np
 import torch
 from PIL import Image, ImageOps
 from torchvision import transforms as T
 
-MODEL_PATH = "skin_model.pt"
+MODEL_DIR = "models"
+ENSEMBLE_FILE = os.path.join(MODEL_DIR, "ensemble.json")
 DEFAULT_ARCH = "convnext_tiny.fb_in22k_ft_in1k"
 DEFAULT_SIZE = 224
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
@@ -15,25 +19,60 @@ def get_device():
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
+def model_stats(arch):
+    """Normalisation mean/std the pretrained weights expect."""
+    import timm
+    cfg = timm.get_pretrained_cfg(arch)
+    return tuple(cfg.mean), tuple(cfg.std)
+
+
 def build_model(arch, num_classes, pretrained=True, drop_path=0.1):
     import timm
     return timm.create_model(arch, pretrained=pretrained, num_classes=num_classes,
                              drop_rate=0.3, drop_path_rate=drop_path)
 
 
-def eval_transform(size):
+def eval_transform(size, mean=MEAN, std=STD):
     # resize slightly larger then centre-crop, same as ImageNet evaluation protocol
     return T.Compose([T.Resize(int(size * 1.14)), T.CenterCrop(size),
-                      T.ToTensor(), T.Normalize(MEAN, STD)])
+                      T.ToTensor(), T.Normalize(mean, std)])
 
 
-def load_checkpoint(path=MODEL_PATH, device=None):
+def split_indices(targets, seed=42):
+    """Same 90/10 stratified train/validation split for training and evaluation."""
+    from sklearn.model_selection import train_test_split
+    return train_test_split(np.arange(len(targets)), test_size=0.10, stratify=targets, random_state=seed)
+
+
+def load_checkpoint(path, device=None):
+    """Returns dict(model, class_names, size, mean, std, arch, name)."""
     device = device or get_device()
     ck = torch.load(path, map_location="cpu", weights_only=False)
     model = build_model(ck["arch"], len(ck["class_names"]), pretrained=False)
     model.load_state_dict(ck["state_dict"])
     model.to(device).eval()
-    return model, ck["class_names"], ck["img_size"]
+    return {"model": model, "class_names": ck["class_names"], "size": ck["img_size"],
+            "mean": tuple(ck.get("mean", MEAN)), "std": tuple(ck.get("std", STD)),
+            "arch": ck["arch"], "name": os.path.splitext(os.path.basename(path))[0]}
+
+
+def load_ensemble(device=None):
+    """Loads every models/*.pt. Weights come from models/ensemble.json (if present), else equal.
+    Returns (list of member dicts with 'weight', class_names)."""
+    paths = sorted(glob.glob(os.path.join(MODEL_DIR, "*.pt")))
+    if not paths:
+        raise FileNotFoundError("no models/*.pt found - run train.py first")
+    weights = {}
+    if os.path.exists(ENSEMBLE_FILE):
+        weights = json.load(open(ENSEMBLE_FILE))["weights"]
+    members = [load_checkpoint(p, device) for p in paths]
+    for m in members:
+        m["weight"] = float(weights.get(m["name"], 1.0 if not weights else 0.0))
+    members = [m for m in members if m["weight"] > 0]
+    total = sum(m["weight"] for m in members)
+    for m in members:
+        m["weight"] /= total
+    return members, members[0]["class_names"]
 
 
 @torch.no_grad()
@@ -47,11 +86,15 @@ def predict_batch(model, x, tta=True):
     return torch.softmax(logits, dim=1)
 
 
-def predict_image(model, img_size, pil_image, tta=True):
-    device = next(model.parameters()).device
+def predict_image(members, pil_image, tta=True):
+    """Weighted soft-voting over all ensemble members. Returns probability vector."""
     img = ImageOps.exif_transpose(pil_image).convert("RGB")
-    x = eval_transform(img_size)(img).unsqueeze(0).to(device)
-    return predict_batch(model, x, tta)[0].cpu().numpy()
+    out = 0.0
+    for m in members:
+        device = next(m["model"].parameters()).device
+        x = eval_transform(m["size"], m["mean"], m["std"])(img).unsqueeze(0).to(device)
+        out = out + m["weight"] * predict_batch(m["model"], x, tta)[0].cpu().numpy()
+    return out
 
 
 class ImageList:

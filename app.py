@@ -61,8 +61,8 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner="Loading model…")
 def load_assets():
-    model, class_names, size = common.load_checkpoint()
-    return model, class_names, size
+    members, class_names = common.load_ensemble()
+    return members, class_names
 
 
 def friendly(name):
@@ -70,9 +70,9 @@ def friendly(name):
 
 
 try:
-    model, class_names, img_size = load_assets()
+    models, class_names = load_assets()
 except Exception:
-    st.error("Model file `skin_model.pt` not found. Run `python train.py` first (see README).")
+    st.error("Model files not found in `models/`. Run `python train.py` first (see README).")
     st.stop()
 
 st.markdown('<p class="title"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:8px"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M12 8v6M9 11h6"/></svg>Skin Check</p>', unsafe_allow_html=True)
@@ -89,7 +89,7 @@ if source is not None:
     st.image(image, use_container_width=True)
 
     with st.spinner("Analyzing…"):
-        probs = common.predict_image(model, img_size, image)
+        probs = common.predict_image(models, image)
 
     order = np.argsort(probs)[::-1]
     top = int(order[0])

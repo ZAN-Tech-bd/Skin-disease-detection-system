@@ -25,16 +25,20 @@ def main():
     # heavy imports live here so DataLoader worker processes (Windows 'spawn') stay light
     from timm.data import Mixup
     from timm.loss import SoftTargetCrossEntropy
-    from sklearn.model_selection import train_test_split
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--arch", default=common.DEFAULT_ARCH)
+    ap.add_argument("--name", default=None, help="output name -> models/<name>.pt (default: from arch)")
     ap.add_argument("--size", type=int, default=common.DEFAULT_SIZE)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--lr", type=float, default=1e-4, help="backbone LR (head uses 10x)")
     ap.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 2), help="loader threads")
     ap.add_argument("--patience", type=int, default=8)
     a = ap.parse_args()
+    name = a.name or a.arch.split(".")[0]
+    os.makedirs(common.MODEL_DIR, exist_ok=True); os.makedirs("reports", exist_ok=True)
+    mean, std = common.model_stats(a.arch)
+    out_path = os.path.join(common.MODEL_DIR, name + ".pt")
 
     torch.manual_seed(42); np.random.seed(42)
     device = common.get_device()
@@ -45,7 +49,7 @@ def main():
         T.RandomHorizontalFlip(), T.RandomVerticalFlip(), T.RandomRotation(20),
         T.TrivialAugmentWide(),
         T.ColorJitter(0.2, 0.2, 0.15, 0.02),
-        T.ToTensor(), T.Normalize(common.MEAN, common.STD),
+        T.ToTensor(), T.Normalize(mean, std),
         T.RandomErasing(p=0.25, scale=(0.02, 0.15)),
     ])
     folder = datasets.ImageFolder("dataset/train")
@@ -54,8 +58,7 @@ def main():
     targets = np.array(folder.targets)
 
     # 90 / 10 stratified split of dataset/train -> train / validation
-    tr_idx, va_idx = train_test_split(np.arange(len(targets)), test_size=0.10,
-                                      stratify=targets, random_state=42)
+    tr_idx, va_idx = common.split_indices(targets)
     print(f"Classes: {len(class_names)} | train {len(tr_idx)} | val {len(va_idx)}")
 
     # Class imbalance: sample with weight ~ 1/sqrt(class count)
@@ -64,7 +67,7 @@ def main():
     sampler = WeightedRandomSampler(torch.tensor(w, dtype=torch.double), len(tr_idx), replacement=True)  # yields positions in tr_idx
 
     train_ds = ImageList(folder.samples, train_tf, a.size)
-    val_ds = ImageList(folder.samples, common.eval_transform(a.size), a.size)
+    val_ds = ImageList(folder.samples, common.eval_transform(a.size, mean, std), a.size)
     train_dl = ThreadLoader(train_ds, a.batch, lambda: tr_idx[list(sampler)], a.workers, drop_last=True)
     train_dl._n = len(tr_idx)
     val_dl = ThreadLoader(val_ds, a.batch * 2, lambda: va_idx, a.workers)
@@ -124,21 +127,21 @@ def main():
         va, vl = evaluate(model); eva, evl = evaluate(ema)
         for k, v in zip(hist, [run / steps_per_epoch, va, vl, eva, evl]):
             hist[k].append(float(v))
-        json.dump(hist, open("reports_history.json", "w"))
+        json.dump(hist, open(f"reports/history_{name}.json", "w"))
         print(f"Epoch {ep:02d}/{a.epochs} | {time.time()-t0:.0f}s | train loss {run/steps_per_epoch:.3f} | "
               f"val acc {va:.3f} | EMA val acc {eva:.3f}", flush=True)
         score, src = (eva, ema) if eva >= va else (va, model)
         if score > best:
             best, bad = score, 0
             torch.save({"arch": a.arch, "img_size": a.size, "class_names": class_names,
-                        "state_dict": copy.deepcopy(src.state_dict()), "val_accuracy": best},
-                       common.MODEL_PATH)
-            print(f"  saved {common.MODEL_PATH} (val acc {best:.4f})", flush=True)
+                        "state_dict": copy.deepcopy(src.state_dict()), "val_accuracy": best,
+                        "mean": mean, "std": std}, out_path)
+            print(f"  saved {out_path} (val acc {best:.4f})", flush=True)
         else:
             bad += 1
             if bad >= a.patience:
                 print("Early stopping."); break
-    print(f"Done. Best validation accuracy: {best:.4f}. Now run: python evaluate.py")
+    print(f"Done. Best validation accuracy: {best:.4f}. Train more models, then run: python evaluate.py")
 
 
 if __name__ == "__main__":

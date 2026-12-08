@@ -1,29 +1,29 @@
                                                                     precision    recall  f1-score   support
 
-                                           Acne and Rosacea Photos       0.87      0.85      0.86       147
-Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions       0.78      0.72      0.75       187
-                                          Atopic Dermatitis Photos       0.66      0.74      0.70        58
-                                            Bullous Disease Photos       0.61      0.65      0.63        71
-                Cellulitis Impetigo and other Bacterial Infections       0.53      0.50      0.52        50
-                                                     Eczema Photos       0.77      0.69      0.73       175
-                                      Exanthems and Drug Eruptions       0.57      0.51      0.54        59
-                 Hair Loss Photos Alopecia and other Hair Diseases       0.71      0.76      0.73        45
-                                  Herpes HPV and other STDs Photos       0.71      0.68      0.69        60
-                      Light Diseases and Disorders of Pigmentation       0.75      0.54      0.63        92
-                        Lupus and other Connective Tissue diseases       0.50      0.49      0.49        49
-                               Melanoma Skin Cancer Nevi and Moles       0.77      0.85      0.81        71
-                                Nail Fungus and other Nail Disease       0.80      0.87      0.83       159
-                    Poison Ivy Photos and other Contact Dermatitis       0.73      0.58      0.65        38
-             Psoriasis pictures Lichen Planus and related diseases       0.65      0.64      0.65       183
-             Scabies Lyme Disease and other Infestations and Bites       0.72      0.70      0.71        61
-                      Seborrheic Keratoses and other Benign Tumors       0.78      0.75      0.77       216
-                                                  Systemic Disease       0.66      0.71      0.69       100
-            Tinea Ringworm Candidiasis and other Fungal Infections       0.70      0.80      0.75       195
-                                                   Urticaria Hives       0.72      0.85      0.78        40
-                                                   Vascular Tumors       0.69      0.75      0.72        79
-                                                 Vasculitis Photos       0.69      0.78      0.74        55
-                        Warts Molluscum and other Viral Infections       0.73      0.74      0.73       144
+                                           Acne and Rosacea Photos       0.88      0.91      0.90       147
+Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions       0.78      0.78      0.78       187
+                                          Atopic Dermatitis Photos       0.75      0.76      0.75        58
+                                            Bullous Disease Photos       0.75      0.75      0.75        71
+                Cellulitis Impetigo and other Bacterial Infections       0.68      0.54      0.60        50
+                                                     Eczema Photos       0.78      0.77      0.77       175
+                                      Exanthems and Drug Eruptions       0.67      0.63      0.65        59
+                 Hair Loss Photos Alopecia and other Hair Diseases       0.73      0.78      0.75        45
+                                  Herpes HPV and other STDs Photos       0.65      0.65      0.65        60
+                      Light Diseases and Disorders of Pigmentation       0.76      0.66      0.71        92
+                        Lupus and other Connective Tissue diseases       0.57      0.61      0.59        49
+                               Melanoma Skin Cancer Nevi and Moles       0.82      0.86      0.84        71
+                                Nail Fungus and other Nail Disease       0.81      0.84      0.83       159
+                    Poison Ivy Photos and other Contact Dermatitis       0.69      0.63      0.66        38
+             Psoriasis pictures Lichen Planus and related diseases       0.70      0.70      0.70       183
+             Scabies Lyme Disease and other Infestations and Bites       0.75      0.77      0.76        61
+                      Seborrheic Keratoses and other Benign Tumors       0.80      0.77      0.78       216
+                                                  Systemic Disease       0.77      0.73      0.75       100
+            Tinea Ringworm Candidiasis and other Fungal Infections       0.82      0.85      0.84       195
+                                                   Urticaria Hives       0.84      0.95      0.89        40
+                                                   Vascular Tumors       0.79      0.77      0.78        79
+                                                 Vasculitis Photos       0.75      0.89      0.82        55
+                        Warts Molluscum and other Viral Infections       0.80      0.83      0.82       144
 
-                                                          accuracy                           0.72      2334
-                                                         macro avg       0.70      0.70      0.70      2334
-                                                      weighted avg       0.72      0.72      0.72      2334
+                                                          accuracy                           0.77      2334
+                                                         macro avg       0.75      0.76      0.75      2334
+                                                      weighted avg       0.77      0.77      0.77      2334

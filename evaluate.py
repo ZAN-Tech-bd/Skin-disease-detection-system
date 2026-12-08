@@ -1,5 +1,5 @@
 """Evaluate skin_model.pt on dataset/test and write metrics + graphs to reports/."""
-import json, os
+import glob, itertools, json, os
 import numpy as np
 import torch
 import matplotlib
@@ -13,19 +13,56 @@ import common
 OUT = "reports"
 os.makedirs(OUT, exist_ok=True)
 device = common.get_device()
-model, class_names, size = common.load_checkpoint(device=device)
+paths = sorted(glob.glob(os.path.join(common.MODEL_DIR, "*.pt")))
+assert paths, "no models/*.pt - run train.py first"
 
-folder = datasets.ImageFolder("dataset/test")
-assert folder.classes == class_names, "test classes differ from training classes"
-ds = common.ImageList(folder.samples, common.eval_transform(size), size)
-dl = common.ThreadLoader(ds, 64, lambda: range(len(ds)), workers=8)
-dl._n = len(ds)
+train_folder = datasets.ImageFolder("dataset/train")
+test_folder = datasets.ImageFolder("dataset/test")
+class_names = train_folder.classes
+assert test_folder.classes == class_names, "test classes differ from training classes"
+_, va_idx = common.split_indices(np.array(train_folder.targets))
+y_val = np.array(train_folder.targets)[va_idx]
+y_true = np.array(test_folder.targets)
 
-probs, y_true = [], []
-for x, y in dl:
-    probs.append(common.predict_batch(model, x.to(device), tta=True).cpu().numpy())
-    y_true.append(y.numpy())
-probs = np.concatenate(probs); y_true = np.concatenate(y_true); y_pred = probs.argmax(1)
+
+def run_probs(model, size, mean, std, samples, idx=None):
+    ds = common.ImageList(samples, common.eval_transform(size, mean, std), size)
+    order = list(range(len(ds))) if idx is None else list(idx)
+    dl = common.ThreadLoader(ds, 32, lambda: order, workers=8); dl._n = len(order)
+    return np.concatenate([common.predict_batch(model, x.to(device), tta=True).cpu().numpy() for x, _ in dl])
+
+
+val_p, test_p, names = {}, {}, []
+for p in paths:
+    ck = common.load_checkpoint(p, device)
+    n = ck["name"]; names.append(n)
+    cache = f"{OUT}/probs_{n}.npz"
+    if os.path.exists(cache) and os.path.getmtime(cache) > os.path.getmtime(p):
+        z = np.load(cache); val_p[n], test_p[n] = z["val"], z["test"]
+    else:
+        print("Predicting with", n, ck["arch"], "size", ck["size"], flush=True)
+        val_p[n] = run_probs(ck["model"], ck["size"], ck["mean"], ck["std"], train_folder.samples, va_idx)
+        test_p[n] = run_probs(ck["model"], ck["size"], ck["mean"], ck["std"], test_folder.samples)
+        np.savez(cache, val=val_p[n], test=test_p[n])
+    del ck; torch.cuda.empty_cache()
+
+# ---- hybrid ensemble: weighted soft voting, weights tuned on the validation split only ----
+def nll(pr, y): return float(-np.mean(np.log(pr[np.arange(len(y)), y] + 1e-9)))
+best_w, best_key = None, None
+grid = np.arange(0, 1.0001, 0.1)
+for w in itertools.product(grid, repeat=len(names)):
+    if abs(sum(w) - 1) > 1e-6: continue
+    pr = sum(wi * val_p[n] for wi, n in zip(w, names))
+    key = (nll(pr, y_val), -accuracy_score(y_val, pr.argmax(1)))
+    if best_key is None or key < best_key: best_key, best_w = key, w
+weights = {n: round(float(w), 2) for n, w in zip(names, best_w)}
+print("Ensemble weights (chosen on validation):", weights)
+json.dump({"weights": weights, "members": names}, open(common.ENSEMBLE_FILE, "w"), indent=2)
+
+probs = sum(weights[n] * test_p[n] for n in names)
+y_pred = probs.argmax(1)
+per_model = {n: float(accuracy_score(y_true, test_p[n].argmax(1))) for n in names}
+print("Single-model test accuracy:", per_model)
 np.save(f"{OUT}/test_probs.npy", probs)
 
 acc = accuracy_score(y_true, y_pred)
@@ -34,7 +71,7 @@ top5 = float(np.mean([t in np.argsort(p)[-5:] for t, p in zip(y_true, probs)]))
 p, r, f, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
 pw, rw, fw, _ = precision_recall_fscore_support(y_true, y_pred, average="weighted", zero_division=0)
 report_txt = classification_report(y_true, y_pred, target_names=class_names, zero_division=0)
-summary = {"model": torch.load(common.MODEL_PATH, map_location="cpu", weights_only=False)["arch"],
+summary = {"ensemble_members": weights, "single_model_test_accuracy": per_model,
            "test_images": int(len(y_true)), "accuracy": acc, "top3_accuracy": top3, "top5_accuracy": top5,
            "macro_precision": p, "macro_recall": r, "macro_f1": f,
            "weighted_precision": pw, "weighted_recall": rw, "weighted_f1": fw}
@@ -42,21 +79,26 @@ json.dump(summary, open(f"{OUT}/summary.json", "w"), indent=2)
 open(f"{OUT}/classification_report.txt", "w").write(report_txt)
 print(report_txt); print(json.dumps(summary, indent=2))
 
+# Model comparison chart
+fig, ax = plt.subplots(figsize=(8, 4.5))
+labels = names + ["HYBRID ENSEMBLE"]; vals = [per_model[n] * 100 for n in names] + [acc * 100]
+bars = ax.bar(labels, vals, color=["#94a3b8"] * len(names) + ["#0F766E"])
+for b_, v in zip(bars, vals): ax.text(b_.get_x() + b_.get_width() / 2, v + .3, f"{v:.1f}%", ha="center")
+ax.set_ylim(min(vals) - 8, max(vals) + 4); ax.set_ylabel("test accuracy (%)"); ax.set_title("Single models vs hybrid ensemble")
+plt.xticks(rotation=15); plt.tight_layout(); plt.savefig(f"{OUT}/model_comparison.png", dpi=130); plt.close()
+
 short = [c if len(c) < 28 else c[:26] + ".." for c in class_names]
 
-# Training curves
-if os.path.exists("reports_history.json"):
-    h = json.load(open("reports_history.json"))
-    ep = range(1, len(h["train_loss"]) + 1)
-    fig, ax = plt.subplots(1, 2, figsize=(13, 4.5))
-    ax[0].plot(ep, h["val_accuracy"], label="validation (raw weights)")
-    ax[0].plot(ep, h["ema_val_accuracy"], label="validation (EMA weights)")
-    ax[0].set_title("Validation accuracy"); ax[0].set_xlabel("epoch")
-    ax[1].plot(ep, h["train_loss"], label="train loss (mixup/cutmix)")
-    ax[1].plot(ep, h["val_loss"], label="validation loss")
-    ax[1].set_title("Loss"); ax[1].set_xlabel("epoch")
-    for a in ax: a.legend(); a.grid(alpha=.3)
-    plt.tight_layout(); plt.savefig(f"{OUT}/training_curves.png", dpi=130); plt.close()
+# Training curves (one line per model)
+fig, ax = plt.subplots(1, 2, figsize=(13, 4.5))
+for n in names:
+    hp = f"{OUT}/history_{n}.json"
+    if os.path.exists(hp):
+        h = json.load(open(hp)); ep = range(1, len(h["train_loss"]) + 1)
+        ax[0].plot(ep, h["ema_val_accuracy"], label=n); ax[1].plot(ep, h["train_loss"], label=n)
+ax[0].set_title("Validation accuracy (EMA weights)"); ax[1].set_title("Training loss (with mixup/cutmix)")
+for a_ in ax: a_.set_xlabel("epoch"); a_.legend(); a_.grid(alpha=.3)
+plt.tight_layout(); plt.savefig(f"{OUT}/training_curves.png", dpi=130); plt.close()
 
 # Confusion matrix
 cm = confusion_matrix(y_true, y_pred)
