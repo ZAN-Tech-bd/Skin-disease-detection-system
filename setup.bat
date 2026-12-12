@@ -9,4 +9,4 @@ nvidia-smi >nul 2>&1 && (
 )
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 echo.
-echo Setup done. Next: .venv\Scripts\python.exe scripts\prepare_dataset.py
+echo Setup done. Next: .venv\Scripts\python.exe ml\prepare_dataset.py

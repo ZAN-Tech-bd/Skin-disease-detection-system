@@ -10,3 +10,4 @@ matplotlib>=3.8
 pandas>=2.2
 huggingface_hub>=0.30
 pyarrow>=17
+pyserial>=3.5

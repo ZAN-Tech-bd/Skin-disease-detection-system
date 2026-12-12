@@ -10,14 +10,14 @@ from sklearn.metrics import (classification_report, confusion_matrix,
                              accuracy_score, precision_recall_fscore_support)
 import common
 
-OUT = "reports"
+OUT = common.REPORT_DIR
 os.makedirs(OUT, exist_ok=True)
 device = common.get_device()
 paths = sorted(glob.glob(os.path.join(common.MODEL_DIR, "*.pt")))
 assert paths, "no models/*.pt - run train.py first"
 
-train_folder = datasets.ImageFolder("dataset/train")
-test_folder = datasets.ImageFolder("dataset/test")
+train_folder = datasets.ImageFolder(os.path.join(common.DATASET_DIR, "train"))
+test_folder = datasets.ImageFolder(os.path.join(common.DATASET_DIR, "test"))
 class_names = train_folder.classes
 assert test_folder.classes == class_names, "test classes differ from training classes"
 _, va_idx = common.split_indices(np.array(train_folder.targets))

@@ -10,4 +10,4 @@ if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
 fi
 .venv/bin/python -m pip install -r requirements.txt
 echo
-echo "Setup done. Next: .venv/bin/python scripts/prepare_dataset.py"
+echo "Setup done. Next: .venv/bin/python ml/prepare_dataset.py"

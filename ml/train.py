@@ -36,7 +36,7 @@ def main():
     ap.add_argument("--patience", type=int, default=8)
     a = ap.parse_args()
     name = a.name or a.arch.split(".")[0]
-    os.makedirs(common.MODEL_DIR, exist_ok=True); os.makedirs("reports", exist_ok=True)
+    os.makedirs(common.MODEL_DIR, exist_ok=True); os.makedirs(common.REPORT_DIR, exist_ok=True)
     mean, std = common.model_stats(a.arch)
     out_path = os.path.join(common.MODEL_DIR, name + ".pt")
 
@@ -52,9 +52,9 @@ def main():
         T.ToTensor(), T.Normalize(mean, std),
         T.RandomErasing(p=0.25, scale=(0.02, 0.15)),
     ])
-    folder = datasets.ImageFolder("dataset/train")
+    folder = datasets.ImageFolder(os.path.join(common.DATASET_DIR, "train"))
     class_names = folder.classes
-    json.dump(class_names, open("class_names.json", "w"))
+    json.dump(class_names, open(common.CLASS_NAMES_FILE, "w"))
     targets = np.array(folder.targets)
 
     # 90 / 10 stratified split of dataset/train -> train / validation
@@ -127,7 +127,7 @@ def main():
         va, vl = evaluate(model); eva, evl = evaluate(ema)
         for k, v in zip(hist, [run / steps_per_epoch, va, vl, eva, evl]):
             hist[k].append(float(v))
-        json.dump(hist, open(f"reports/history_{name}.json", "w"))
+        json.dump(hist, open(os.path.join(common.REPORT_DIR, f"history_{name}.json"), "w"))
         print(f"Epoch {ep:02d}/{a.epochs} | {time.time()-t0:.0f}s | train loss {run/steps_per_epoch:.3f} | "
               f"val acc {va:.3f} | EMA val acc {eva:.3f}", flush=True)
         score, src = (eva, ema) if eva >= va else (va, model)

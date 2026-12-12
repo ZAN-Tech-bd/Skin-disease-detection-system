@@ -35,7 +35,7 @@ Downloads DermNet (~1.5 GB, ~10 min) and arranges it into `dataset/train/` and `
 
 | Windows                                               | Linux / macOS                                 |
 | ------------------------------------------------------- | ----------------------------------------------- |
-| `.venv\Scripts\python.exe scripts\prepare_dataset.py` | `.venv/bin/python scripts/prepare_dataset.py` |
+| `.venv\Scripts\python.exe ml\prepare_dataset.py` | `.venv/bin/python ml/prepare_dataset.py` |
 
 ### Step 4 – Train the models
 
@@ -44,7 +44,7 @@ Trains the four models of the hybrid ensemble one after another (about **4 hours
 
 | Windows                                 | Linux / macOS                   |
 | ----------------------------------------- | --------------------------------- |
-| `.venv\Scripts\python.exe train_all.py` | `.venv/bin/python train_all.py` |
+| `.venv\Scripts\python.exe ml\train_all.py` | `.venv/bin/python ml/train_all.py` |
 
 ### Step 5 – Test the model and generate reports
 
@@ -53,7 +53,7 @@ Writes accuracy / precision / recall numbers and graphs into `reports/`.
 
 | Windows                                | Linux / macOS                  |
 | ---------------------------------------- | -------------------------------- |
-| `.venv\Scripts\python.exe evaluate.py` | `.venv/bin/python evaluate.py` |
+| `.venv\Scripts\python.exe ml\evaluate.py` | `.venv/bin/python ml/evaluate.py` |
 
 ### Step 6 – Run the web app
 
@@ -70,9 +70,9 @@ Opens http://localhost:8501 (drag & drop an image to get a prediction).
 git clone https://github.com/ZAN-Tech-bd/Skin-disease-detection-system.git
 cd Skin-disease-detection-system
 setup.bat
-.venv\Scripts\python.exe scripts\prepare_dataset.py
-.venv\Scripts\python.exe train_all.py
-.venv\Scripts\python.exe evaluate.py
+.venv\Scripts\python.exe ml\prepare_dataset.py
+.venv\Scripts\python.exe ml\train_all.py
+.venv\Scripts\python.exe ml\evaluate.py
 run_app.bat
 ```
 
@@ -82,9 +82,9 @@ run_app.bat
 git clone https://github.com/ZAN-Tech-bd/Skin-disease-detection-system.git
 cd Skin-disease-detection-system
 bash setup.sh
-.venv/bin/python scripts/prepare_dataset.py
-.venv/bin/python train_all.py
-.venv/bin/python evaluate.py
+.venv/bin/python ml/prepare_dataset.py
+.venv/bin/python ml/train_all.py
+.venv/bin/python ml/evaluate.py
 bash run_app.sh
 ```
 
@@ -111,23 +111,27 @@ Already have the trained `models/` folder and `class_names.json` (copied from an
 
 ```
 Skin-disease-detection-system/
+├── app/                         # web app (Streamlit)
+│   ├── app.py                   #   photo upload / camera + "USB scanner" tab (live sensors, capture, prediction)
+│   └── device.py                #   USB serial link to the ESP32-S3 scanner
+├── ml/                          # model code (PyTorch)
+│   ├── common.py                #   shared model / preprocessing / prediction code
+│   ├── prepare_dataset.py       #   downloads dataset and builds dataset/train + dataset/test
+│   ├── train.py                 #   trains ONE model -> models/<name>.pt
+│   ├── train_all.py             #   trains all 4 ensemble models in sequence
+│   └── evaluate.py              #   tests the ensemble on dataset/test -> reports/
+├── hardware/                    # the handheld skin scanner device (see hardware/README.md)
+│   ├── 3d_design/skin_scanner_case.stl   # 3D-printable case
+│   └── firmware/skin_scanner/   #   ESP32-S3 CAM Arduino firmware (camera + sensors over USB)
 ├── dataset/                     # created by prepare_dataset.py (not in git)
 │   ├── train/<class name>/*.jpg   13,223 images, 23 class folders
 │   └── test/<class name>/*.jpg     2,334 images, 23 class folders
-├── scripts/
-│   └── prepare_dataset.py       # downloads dataset and builds dataset/train + dataset/test
-├── train.py                     # trains ONE model (PyTorch) -> models/<name>.pt
-├── train_all.py                 # trains all 4 ensemble models in sequence
-├── evaluate.py                  # tests the model on dataset/test -> reports/
-├── app.py                       # Streamlit web app
+├── models/                      # trained models *.pt + ensemble.json weights (not in git)
+├── reports/                     # graphs + metrics (created by evaluate.py)
+├── class_names.json             # class order used by the model (created by train.py)
 ├── requirements.txt             # pinned Python packages
 ├── setup.bat / setup.sh         # one-command .venv creation + install (Windows / Linux-macOS)
-├── run_app.bat / run_app.sh     # one-command app launcher
-├── class_names.json             # class order used by the model (created by train.py)
-├── common.py                    # shared model / preprocessing / prediction code
-├── models/                      # trained models *.pt + ensemble.json weights (not in git)
-├── baseline_tensorflow/         # first version (EfficientNetB0, TensorFlow) kept for comparison
-└── reports/                     # graphs + metrics (created by evaluate.py)
+└── run_app.bat / run_app.sh     # one-command app launcher
 ```
 
 ## 2. Dataset
@@ -187,7 +191,7 @@ The ensemble weights are chosen by a grid search that minimises log-loss on the 
 
 | Version                                                                                     | Test accuracy |
 | --------------------------------------------------------------------------------------------- | --------------- |
-| 1. EfficientNetB0, TensorFlow, frozen backbone + partial fine-tune (`baseline_tensorflow/`) | 50.9 %        |
+| 1. EfficientNetB0, TensorFlow, frozen backbone + partial fine-tune (first version, removed from the repo, see git history) | 50.9 %        |
 | 2. ConvNeXt-Tiny, full fine-tune + Mixup/CutMix/EMA/TTA                                     | 72.2 %        |
 | 3. **Hybrid ensemble of 4 models (current)**                                                | **77.3 %**    |
 
@@ -237,7 +241,7 @@ setup.bat            # or: bash setup.sh
 **Step 2 – Download and prepare the dataset** (~1.5 GB download, takes ~10 min):
 
 ```bash
-python scripts/prepare_dataset.py
+python ml/prepare_dataset.py
 ```
 
 This creates `dataset/train/` and `dataset/test/` with one folder per class. (Add `--keep-raw` to keep the downloaded parquet files in `_hf_raw/`; by default they are deleted.)
@@ -245,15 +249,15 @@ This creates `dataset/train/` and `dataset/test/` with one folder per class. (Ad
 **Step 3 – Train all four models:**
 
 ```bash
-python train_all.py
+python ml/train_all.py
 ```
 
-Outputs: `models/convnext_tiny.pt`, `models/swin_small.pt`, `models/efficientnetv2_s.pt`, `models/swin_base.pt`, `class_names.json`, `reports/history_<model>.json`. Models that already exist in `models/` are skipped, so an interrupted run can simply be restarted. `python train_all.py --epochs-scale 0.2` does a quick test run.
+Outputs: `models/convnext_tiny.pt`, `models/swin_small.pt`, `models/efficientnetv2_s.pt`, `models/swin_base.pt`, `class_names.json`, `reports/history_<model>.json`. Models that already exist in `models/` are skipped, so an interrupted run can simply be restarted. `python ml/train_all.py --epochs-scale 0.2` does a quick test run.
 
 Train a single model (or your own choice from [timm](https://huggingface.co/timm)):
 
 ```bash
-python train.py --arch swin_base_patch4_window7_224.ms_in22k_ft_in1k --name swin_base --epochs 25 --batch 24
+python ml/train.py --arch swin_base_patch4_window7_224.ms_in22k_ft_in1k --name swin_base --epochs 25 --batch 24
 ```
 
 Pre-trained weights (~100-350 MB each) are downloaded automatically on first use.
@@ -278,7 +282,7 @@ It must print `True` for GPU training. On a PC without NVIDIA GPU training runs 
 ## 6. Evaluate the model and generate reports
 
 ```bash
-python evaluate.py
+python ml/evaluate.py
 ```
 
 Runs the model on `dataset/test/` and writes into `reports/`:
@@ -321,7 +325,7 @@ Per-class F1 of the ensemble (test set):
 | Nail Fungus / Nail Disease           | 0.83 | Light Diseases / Pigmentation     | 0.71 |
 | Seborrheic Keratoses / Benign Tumors | 0.78 | Bullous Disease                   | 0.75 |
 
-Full table: `reports/classification_report.txt`. Graphs: `reports/*.png`. The first version's reports are in `baseline_tensorflow/reports/`.
+Full table: `reports/classification_report.txt`. Graphs: `reports/*.png`.
 
 ![Model comparison](reports/model_comparison.png)
 ![Training curves](reports/training_curves.png)
@@ -341,7 +345,7 @@ The app needs the `models/` folder and `class_names.json` in the project folder 
 | ------------------- | ------------------------ |
 | Windows           | `run_app.bat`          |
 | Linux / macOS     | `bash run_app.sh`      |
-| Any (venv active) | `streamlit run app.py` |
+| Any (venv active) | `streamlit run app/app.py` |
 
 Your browser opens **http://localhost:8501**. (If not, open that address manually. Stop the app with `Ctrl+C` in the terminal.)
 
@@ -358,6 +362,13 @@ Your browser opens **http://localhost:8501**. (If not, open that address manuall
 
 The layout is responsive and works on phones, tablets and desktops, in light or dark mode.
 
+**Use the USB scanner (ESP32-S3 CAM device)**
+
+1. Build the device and flash the firmware: [hardware/README.md](hardware/README.md).
+2. Plug it into the PC with a USB cable and open the **USB scanner** tab.
+3. Pick the port, press **Connect**: live skin temperature, humidity, light and UV values appear and refresh every second.
+4. Press **Take photo and analyse**: the device lights its LED, sends a photo over USB and the model shows the result below the sensor values.
+
 **Tips for good photos:** sharp focus, good light, the affected skin filling most of the frame, no heavy filters.
 
 **Use from other devices (phone, tablet, another PC) on the same Wi-Fi:** `run_app.bat` / `run_app.sh` already listen on all network interfaces. Find this PC's IP (`ipconfig` on Windows, `ip a` on Linux) and open `http://<this-pc-ip>:8501` on the other device. Allow Python through the firewall if Windows asks. Browsers allow the in-page camera only on `localhost` or HTTPS, so on a phone use *Upload* (it can pick from the phone's camera) instead of the camera toggle.
@@ -368,17 +379,17 @@ The layout is responsive and works on phones, tablets and desktops, in light or 
 | Problem                                                   | Fix                                                                                                                                                                                                                    |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `python` not found / old Python                           | Install Python 3.10–3.12 (64-bit); on Windows tick "Add to PATH"                                                                                                                                                      |
-| App error: model files not found                          | Run `python train.py` first, or copy the `models/` folder + `class_names.json` into the project folder                                                                                                                 |
-| `No such file or directory: dataset/train`                | Run `python scripts/prepare_dataset.py` from the project root                                                                                                                                                          |
+| App error: model files not found                          | Run `python ml/train.py` first, or copy the `models/` folder + `class_names.json` into the project folder                                                                                                                 |
+| `No such file or directory: dataset/train`                | Run `python ml/prepare_dataset.py` from the project root                                                                                                                                                          |
 | Training is slow / `torch.cuda.is_available()` is `False` | No NVIDIA GPU, or the CPU build of PyTorch was installed. Re-run `setup.bat` / `setup.sh` on the GPU PC, or install the CUDA build: `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128` |
 | `The paging file is too small` (Windows)                  | Windows ran out of virtual memory. Close other heavy programs or stop leftover Python processes (`Get-Process python`), and/or enlarge the page file (System > Advanced > Performance > Virtual memory)                |
-| `CUDA out of memory`                                      | `train_all.py` retries automatically with half the batch size; for a single model use e.g. `python train.py --batch 8`                                                                                                 |
-| Port 8501 busy                                            | `streamlit run app.py --server.port 8502`                                                                                                                                                                              |
+| `CUDA out of memory`                                      | `train_all.py` retries automatically with half the batch size; for a single model use e.g. `python ml/train.py --batch 8`                                                                                                 |
+| Port 8501 busy                                            | `streamlit run app/app.py --server.port 8502`                                                                                                                                                                              |
 | Hugging Face download is slow / interrupted               | Run `prepare_dataset.py` again; downloaded files are resumed                                                                                                                                                           |
 
 ## 10. Improving accuracy
 
-- Add more models to the ensemble (for example `eva02` / `beit_base` / a 384-px Swin): train with `train.py --arch ... --name ...`, then `python evaluate.py` re-tunes the weights automatically.
+- Add more models to the ensemble (for example `eva02` / `beit_base` / a 384-px Swin): train with `train.py --arch ... --name ...`, then `python ml/evaluate.py` re-tunes the weights automatically.
 - Use higher resolution (`--size 288` for CNNs) or train longer (`--epochs 50`).
 - Train on train + validation data for the final model once the recipe is fixed.
 - Merge confusing classes, or add more data (e.g. HAM10000 for pigmented lesions).

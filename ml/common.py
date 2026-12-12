@@ -8,7 +8,11 @@ import torch
 from PIL import Image, ImageOps
 from torchvision import transforms as T
 
-MODEL_DIR = "models"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project root
+MODEL_DIR = os.path.join(ROOT, "models")
+DATASET_DIR = os.path.join(ROOT, "dataset")
+REPORT_DIR = os.path.join(ROOT, "reports")
+CLASS_NAMES_FILE = os.path.join(ROOT, "class_names.json")
 ENSEMBLE_FILE = os.path.join(MODEL_DIR, "ensemble.json")
 DEFAULT_ARCH = "convnext_tiny.fb_in22k_ft_in1k"
 DEFAULT_SIZE = 224
