@@ -477,6 +477,10 @@ Model results on unseen test images (examples the model got right; the full hit-
 
 The Wi-Fi dashboard (right) is the page the board itself serves at `http://192.168.4.1`. This screenshot was rendered from the same firmware page fed with the device's live data over USB; the sensor values show dashes because no finger or electrodes were attached at that moment.
 
+Real phone connected to the device's own Wi-Fi (`SkinScanner`, page at `http://192.168.4.1`), showing a finished measurement (heart rate 52 bpm, SpO2 84 %), the live camera and the New measurement button:
+
+<img src="image/screenshot-mobile-04-real-phone-wifi-dashboard.jpg" alt="Real phone: Wi-Fi dashboard at 192.168.4.1" width="320">
+
 The dashboard on a PC browser:
 
 <img src="image/screenshot-pc-08-wifi-dashboard.png" alt="Wi-Fi dashboard on PC" width="80%">
