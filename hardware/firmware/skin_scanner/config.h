@@ -22,21 +22,35 @@
 #define CAM_PIN_HREF    7
 #define CAM_PIN_PCLK   13
 
-// ---------- Sensor pins (free GPIOs on the boards above; the camera uses 4-18) ----------
-#define PIN_I2C_SDA    41   // MLX90614 + BH1750 share this I2C bus
+// ---------- Health-monitor pins (camera DVP uses 4-13 and 15-18, these are all separate) ----------
+#define PIN_I2C_SDA    41   // GY-906 (MLX90614, 0x5A) + MAX30102 (0x57) share this I2C bus
 #define PIN_I2C_SCL    42
-#define PIN_UV_ADC      1   // GUVA-S12SD analog output (ADC1 pin)
-#define PIN_DHT         2   // DHT22 / AM2302 data pin
-#define PIN_LED        14   // white LED / LED ring for lighting the skin (via a transistor or resistor)
+#define PIN_PULSE_ADC   1   // Pulse Sensor Amped signal (ADC1_CH0)
+#define PIN_ECG_ADC     2   // AD8232 OUTPUT (ADC1_CH1)
+#define PIN_ECG_LO_P   14   // AD8232 LO+  (lead-off detect)
+#define PIN_ECG_LO_N   21   // AD8232 LO-  (lead-off detect)
+#define PIN_BUZZER     47   // buzzer +, other leg to GND
+#define PIN_BUTTON     38   // push button to GND (internal pull-up)
 
 // ---------- Enable / disable sensors (a sensor that is disabled or missing just reports null) ----------
-#define USE_MLX90614    1   // infrared skin temperature  (I2C 0x5A)
-#define USE_BH1750      1   // ambient light in lux       (I2C 0x23)
-#define USE_UV          1   // UV index                   (analog)
-#define USE_DHT         1   // room temperature + humidity (needs library "DHT sensor library" by Adafruit)
+#define USE_MLX90614    1   // infrared skin temperature  (I2C 0x5A, SMBus -> 50 kHz bus)
+#define USE_MAX30102    1   // finger heart rate          (I2C 0x57, library "SparkFun MAX3010x")
+#define USE_PULSE       1   // Pulse Sensor Amped heart rate (analog, 500 Hz)
+#define USE_ECG         1   // AD8232 ECG                 (analog + lead-off pins)
 
 // ---------- Camera image ----------
 #define IMAGE_FRAME_SIZE   FRAMESIZE_VGA   // 640x480. The model resizes to 224/288 px anyway.
 #define IMAGE_JPEG_QUALITY 10              // 0-63, lower = better quality / bigger file
 
 #define SENSOR_PERIOD_MS  1000
+
+// ---------- Wi-Fi dashboard (works without a PC) ----------
+// The board creates its own Wi-Fi network. Join it with a phone/laptop and open http://192.168.4.1
+#define USE_WIFI          1
+#define WIFI_AP_SSID      "SkinScanner"
+#define WIFI_AP_PASSWORD  "12345678"      // at least 8 characters
+
+// ---------- MAX30102 sensitivity (the sensor sits recessed in the case, so the finger is a few mm away) ----------
+#define MAX_LED_CURRENT   0x5F     // 0x00-0xFF (0x1F = 6 mA, 0x5F = 19 mA, 0xFF = 51 mA). Raise it if the finger is farther away.
+#define MAX_ADC_RANGE     8192     // 2048 / 4096 / 8192 / 16384. Lower = more sensitive but saturates when the finger touches.
+#define MAX_FINGER_IR_MIN 12000    // IR level that counts as "finger present" (was 50000 for a touching finger)

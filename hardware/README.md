@@ -80,3 +80,13 @@ The PC side is `app/device.py` (`DeviceLink`); lines that are not JSON (boot mes
 | Camera `false` / photo fails | Wrong camera pins in `config.h`, PSRAM setting wrong, or camera ribbon not seated |
 | Skin temperature shows a dash | Check I2C wiring (SDA/SCL swapped?) and 3.3 V; MLX90614 needs address 0x5A |
 | UV reading is always ~0 | Normal indoors; test next to a window or a UV torch |
+
+
+## Two ways to use the scanner (v2 firmware)
+
+| Mode | Needs PC? | What you get |
+| --- | --- | --- |
+| **Wi-Fi dashboard** | No | The board makes its own Wi-Fi network **SkinScanner** (password `12345678`, change it in `config.h`). Join it with a phone or laptop and open **http://192.168.4.1**: live camera, heart rate, SpO2 and ECG. |
+| **USB + Skin Check app** | Yes | Everything above plus the AI skin analysis. Plug in the USB cable, open the app (`run_app.bat`), tab *Live scanner*, press *Connect*. Hold the device button 3 s (beep), release: the photo is analysed. |
+
+The AI model runs on the PC, so skin analysis always needs the USB connection to the PC.

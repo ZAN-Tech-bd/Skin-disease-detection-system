@@ -7,6 +7,7 @@ Device -> PC (text lines, '\n' terminated):
     ERR <message>
 PC -> device:  PING | CAPTURE | LED 0|1 | LED <0-255>
 """
+import collections
 import json
 import threading
 import time
@@ -14,7 +15,7 @@ import time
 import serial
 import serial.tools.list_ports
 
-BAUD = 115200          # ignored by the ESP32-S3 native USB port, needed for USB-UART boards
+BAUD = 921600          # ignored by the ESP32-S3 native USB port, needed for USB-UART boards
 MAX_IMAGE = 2_000_000  # sanity limit for one JPEG
 
 
@@ -40,6 +41,9 @@ class DeviceLink:
         self.error = None
         self._image = None
         self.last_seen = 0.0
+        self.ecg = collections.deque(maxlen=1500)   # last ~6 s at 250 Hz
+        self.button = "up"                           # up | down | focus
+        self.shot_pending = False                   # button held 3 s then released
 
     # ---- connection -------------------------------------------------
     @property
@@ -80,12 +84,12 @@ class DeviceLink:
     def set_led(self, level):
         self.send(f"LED {int(level)}")
 
-    def capture(self, timeout=8.0):
-        """Ask for a photo; returns JPEG bytes. Raises TimeoutError / RuntimeError."""
+    def capture(self, timeout=8.0, cmd="CAPTURE"):
+        """Ask for a photo (CAPTURE = full size, FRAME = small live preview); returns JPEG bytes."""
         self._image = None
         self.error = None
         self._image_event.clear()
-        self.send("CAPTURE")
+        self.send(cmd)
         if not self._image_event.wait(timeout):
             raise TimeoutError("no image received from the device")
         if self._image is None:
@@ -126,6 +130,16 @@ class DeviceLink:
                         self.sensors, self.sensors_time = msg, time.time()
                     elif msg.get("type") == "hello":
                         self.hello = msg
+                    elif msg.get("type") == "ecg":
+                        self.ecg.extend(msg.get("s", []))
+                    elif msg.get("type") == "button":
+                        st = msg.get("state")
+                        if st in ("down", "focus"):
+                            self.button = st
+                        else:
+                            self.button = "up"
+                        if st == "shot":
+                            self.shot_pending = True
         except Exception as e:                    # cable unplugged etc.
             self.error = f"connection lost: {e}"
         finally:

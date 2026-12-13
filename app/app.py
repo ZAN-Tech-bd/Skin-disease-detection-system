@@ -41,27 +41,42 @@ FRIENDLY = {
 
 CSS = """
 <style>
+:root{--brand:#0f766e;--brand2:#14b8a6;--card:rgba(128,128,128,.07);--line:rgba(128,128,128,.22);--mute:rgba(128,128,128,.95)}
 #MainMenu, footer, header [data-testid="stToolbar"] {visibility: hidden;}
-.block-container {padding-top: 2rem; padding-bottom: 3rem; max-width: 780px;}
-.title {font-size: 1.9rem; font-weight: 700; margin: 0;}
-.sub {opacity: .65; margin: .15rem 0 1.2rem 0;}
-.result {border-radius: 18px; padding: 1.4rem 1.3rem; margin: 1rem 0; border: 1px solid rgba(128,128,128,.25);}
+.block-container {padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1040px;}
+.hero{display:flex;align-items:center;gap:14px;padding:1.1rem 1.3rem;border-radius:20px;color:#fff;margin-bottom:1rem;
+  background:linear-gradient(120deg,#0f766e 0%,#0e9488 55%,#2dd4bf 100%);box-shadow:0 8px 24px rgba(15,118,110,.25)}
+.hero svg{width:38px;height:38px;flex:none}
+.hero .t{font-size:1.65rem;font-weight:750;line-height:1.1}.hero .s{opacity:.9;font-size:.95rem;margin-top:.15rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.2rem 0 1rem}
+.chip{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;padding:.3rem .75rem;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.chip i{width:8px;height:8px;border-radius:50%;background:#9aa9ae;display:inline-block}
+.chip.ok i{background:#16a34a}.chip.warn i{background:#d97706}.chip.bad i{background:#dc2626}
+.sensor{border-radius:18px;padding:.9rem 1.1rem;border:1px solid var(--line);background:var(--card);margin-bottom:.7rem}
+.sensor .k{display:flex;align-items:center;gap:.5rem;font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.sensor .k svg{width:18px;height:18px}
+.sensor .v{font-size:2.3rem;font-weight:750;line-height:1.15;margin-top:.15rem}.sensor .v small{font-size:1rem;font-weight:500;color:var(--mute)}
+.sensor .h{font-size:.8rem;color:var(--mute);min-height:1rem}
+.step{display:flex;align-items:center;gap:.7rem;border-radius:16px;padding:.8rem 1rem;border:1px dashed var(--line);margin:.4rem 0}
+.step svg{width:22px;height:22px;flex:none;color:var(--brand)}
+.step.go{border-style:solid;border-color:var(--brand);background:rgba(15,118,110,.1)}
+.result {border-radius: 20px; padding: 1.4rem 1.4rem; margin: 1rem 0; border: 1px solid var(--line);}
 .result.high {background: rgba(15,118,110,.12); border-color: rgba(15,118,110,.5);}
 .result.mid  {background: rgba(217,119,6,.12);  border-color: rgba(217,119,6,.5);}
 .result.low  {background: rgba(220,38,38,.10);  border-color: rgba(220,38,38,.45);}
-.label {font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; opacity: .65;}
-.name {font-size: 1.7rem; font-weight: 700; line-height: 1.2; margin: .2rem 0;}
-.desc {opacity: .8; margin-bottom: .6rem;}
-.pill {display: inline-block; font-size: .85rem; font-weight: 600; padding: .2rem .7rem; border-radius: 99px; background: rgba(128,128,128,.18);}
+.label {font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; opacity: .65;}
+.name {font-size: 1.8rem; font-weight: 750; line-height: 1.2; margin: .2rem 0;}
+.desc {opacity: .8; margin-bottom: .7rem;}
+.pill {display: inline-block; font-size: .85rem; font-weight: 600; padding: .25rem .8rem; border-radius: 99px; background: rgba(128,128,128,.18);}
 .row {margin: .55rem 0;}
 .row .t {display: flex; justify-content: space-between; font-size: .95rem; margin-bottom: .2rem;}
 .bar {height: 8px; border-radius: 8px; background: rgba(128,128,128,.2); overflow: hidden;}
-.bar > div {height: 100%; border-radius: 8px; background: #0F766E;}
-.sensor {border-radius: 14px; padding: .6rem .9rem; border: 1px solid rgba(128,128,128,.25); margin-bottom: .5rem;}
-.sensor .k {font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6;}
-.sensor .v {font-size: 1.35rem; font-weight: 700;}
+.bar > div {height: 100%; border-radius: 8px; background: linear-gradient(90deg,#0f766e,#2dd4bf);}
 .note {font-size: .8rem; opacity: .6; margin-top: 1.5rem; text-align: center;}
-[data-testid="stImage"] img {border-radius: 14px; max-height: 360px; object-fit: contain;}
+[data-testid="stImage"] img {border-radius: 16px; max-height: 420px; object-fit: contain;}
+.stTabs [data-baseweb="tab-list"]{gap:.4rem}
+.stTabs [data-baseweb="tab"]{border-radius:12px;padding:.5rem 1rem}
+.stButton>button{border-radius:12px;font-weight:600}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -122,38 +137,84 @@ def show_result(image):
         st.bar_chart({friendly(class_names[i])[0]: float(probs[i]) for i in range(len(class_names))}, horizontal=True)
 
 
-# (key, label, unit, decimals)
-SENSOR_FIELDS = [
-    ("skin_temp_c", "Skin temperature", "°C", 1),
-    ("ambient_ir_c", "IR ambient", "°C", 1),
-    ("air_temp_c", "Air temperature", "°C", 1),
-    ("humidity_pct", "Humidity", "%", 0),
-    ("light_lux", "Light", "lx", 0),
-    ("uv_index", "UV index", "", 1),
-]
+def _icon(path, color="currentColor"):
+    return (f'<svg viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" '
+            f'stroke-linejoin="round">{path}</svg>')
 
 
-def sensor_cards(data):
-    """Grid of sensor readings; a missing / null value shows an em dash."""
-    cols = st.columns(3)
-    for n, (key, label, unit, dec) in enumerate(SENSOR_FIELDS):
-        v = data.get(key)
-        text = "—" if v is None else f"{v:.{dec}f} {unit}".strip()
-        cols[n % 3].markdown(f'<div class="sensor"><div class="k">{label}</div><div class="v">{text}</div></div>',
-                             unsafe_allow_html=True)
+ICON_HEART = _icon('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>', "#e11d48")
+ICON_DROP = _icon('<path d="M12 2.7s7 6.6 7 11.3a7 7 0 0 1-14 0c0-4.7 7-11.3 7-11.3z"/>', "#2563eb")
+ICON_HAND = _icon('<path d="M12 22a6 6 0 0 0 6-6V9a2 2 0 0 0-4 0v-3a2 2 0 0 0-4 0v1a2 2 0 0 0-4 0v9a6 6 0 0 0 6 6z"/>')
+ICON_CLOCK = _icon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>')
+ICON_CHECK = _icon('<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/>')
 
 
-@st.fragment(run_every=1)
-def live_sensors():
-    """Refreshes by itself once a second without re-running the model."""
+def metric(label, value, unit="", hint="", icon=""):
+    unit_html = f" <small>{unit}</small>" if unit and value != "—" else ""
+    return (f'<div class="sensor"><div class="k">{icon}{label}</div><div class="v">{value}{unit_html}</div>'
+            f'<div class="h">{hint}</div></div>')
+
+
+def chip(text, state="ok"):
+    return f'<span class="chip {state}"><i></i>{text}</span>'
+
+
+@st.fragment(run_every=0.4)
+def live_panel():
+    """Live camera feed + heart rate / SpO2 / ECG. Refreshes by itself without re-running the model.
+    Hold the push button 3 s (focus beep), release -> photo is taken and analysed."""
     link = get_link()
     if not link.connected:
-        st.info("Scanner not connected.")
+        st.info("Scanner not connected. Plug in the USB cable, pick the port above and press Connect.", icon=":material/usb:")
         return
-    if link.sensors:
-        sensor_cards(link.sensors)
-    else:
-        st.caption("Waiting for the first sensor reading…")
+
+    # button released after a 3 s hold -> take the full-size photo and send it to the model
+    if link.shot_pending:
+        link.shot_pending = False
+        try:
+            jpeg = link.capture()
+            st.session_state["device_shot"] = (jpeg, dict(link.sensors))
+            st.rerun(scope="app")
+        except Exception as e:
+            st.error(str(e))
+
+    d = link.sensors
+    heart_ok = d.get("max30102_ok", True)
+    chips = [chip("Scanner connected"),
+             chip("Camera ready" if link.hello.get("camera", True) else "Camera error", "ok" if link.hello.get("camera", True) else "bad"),
+             chip("Heart sensor ready" if heart_ok else "Heart sensor not found", "ok" if heart_ok else "warn"),
+             chip("ECG electrodes on" if not d.get("ecg_leads_off", True) else "ECG electrodes off",
+                  "ok" if not d.get("ecg_leads_off", True) else "warn")]
+    st.markdown('<div class="chips">' + "".join(chips) + "</div>", unsafe_allow_html=True)
+
+    cam, side = st.columns([3, 2], gap="medium")
+    with cam:
+        try:
+            st.image(link.capture(timeout=3, cmd="FRAME"), use_container_width=True)
+        except Exception:
+            st.caption("Waiting for camera frame…")
+        state = link.button
+        if state == "focus":
+            st.markdown(f'<div class="step go">{ICON_CHECK}<div><b>Focused.</b> Release the button to take the photo.</div></div>', unsafe_allow_html=True)
+        elif state == "down":
+            st.markdown(f'<div class="step go">{ICON_CLOCK}<div><b>Keep holding…</b> wait for the beep (3 seconds).</div></div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="step">{ICON_HAND}<div>Hold the device button for <b>3 seconds</b> until it beeps, then release to scan.</div></div>', unsafe_allow_html=True)
+    with side:
+        bpm = d.get("max_bpm")
+        if bpm is None and not heart_ok:
+            bpm = d.get("pulse_bpm")                      # fall back to the Pulse Sensor
+        spo2 = d.get("spo2")
+        ir = d.get("max_ir")
+        hint = "" if not heart_ok else (f"Signal {ir:,.0f}" if d.get("finger") and ir else "Hold a fingertip over the sensor window" + (f" (signal {ir:,.0f})" if ir else ""))
+        st.markdown(metric("Heart rate", "—" if bpm is None else f"{bpm:.0f}", "bpm", hint, ICON_HEART), unsafe_allow_html=True)
+        st.markdown(metric("Oxygen (SpO₂)", "—" if spo2 is None else f"{spo2:.0f}", "%", "Approximate, not a medical value", ICON_DROP), unsafe_allow_html=True)
+
+    st.markdown("**ECG**")
+    if d.get("ecg_leads_off", True):
+        st.caption("Attach the ECG electrodes to see the waveform.")
+    elif link.ecg:
+        st.line_chart(list(link.ecg)[-750:], height=170, color="#0f766e")
 
 
 def device_tab():
@@ -183,12 +244,10 @@ def device_tab():
     if link.connected and link.hello and not link.hello.get("camera", True):
         st.warning("The scanner reports that its camera did not start. Check the camera pins in hardware/firmware/skin_scanner/config.h.")
 
-    live_sensors()
+    live_panel()
 
     if link.connected:
-        st.toggle("Light on", key="dev_led", help="White LED that lights the skin",
-                  on_change=lambda: link.set_led(255 if st.session_state["dev_led"] else 0))
-        if st.button(":material/photo_camera: Take photo and analyse", type="primary", use_container_width=True):
+        if st.button(":material/photo_camera: Take photo now", use_container_width=True, help="Same as holding the device button for 3 seconds and releasing"):
             try:
                 with st.spinner("Taking photo…"):
                     jpeg = link.capture()
@@ -199,9 +258,8 @@ def device_tab():
 
     shot = st.session_state.get("device_shot")
     if shot:
-        jpeg, sensors_at_shot = shot
-        if sensors_at_shot.get("skin_temp_c") is not None:
-            st.caption(f"Skin temperature at the moment of the photo: {sensors_at_shot['skin_temp_c']:.1f} °C")
+        jpeg, _ = shot
+        st.markdown("### Result")
         show_result(Image.open(io.BytesIO(jpeg)))
 
 
@@ -211,10 +269,10 @@ except Exception:
     st.error("Model files not found in `models/`. Train first with `python ml/train_all.py` (see README).")
     st.stop()
 
-st.markdown('<p class="title"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:8px"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M12 8v6M9 11h6"/></svg>Skin Check</p>', unsafe_allow_html=True)
-st.markdown('<p class="sub">Add a clear photo of the skin area, or use the USB scanner, to see the most likely condition.</p>', unsafe_allow_html=True)
+st.markdown(f'''<div class="hero">{_icon('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M12 8v6M9 11h6"/>', "#fff")}
+<div><div class="t">Skin Check</div><div class="s">Scan a skin area, watch heart rate, oxygen and ECG, and get an AI suggestion.</div></div></div>''', unsafe_allow_html=True)
 
-tab_photo, tab_device = st.tabs([":material/upload: Photo", ":material/sensors: USB scanner"])
+tab_device, tab_photo = st.tabs([":material/sensors: Live scanner", ":material/upload: Upload a photo"])
 
 with tab_photo:
     file = st.file_uploader("Drag & drop or browse", type=["jpg", "jpeg", "png"], label_visibility="collapsed")
