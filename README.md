@@ -450,40 +450,46 @@ All screenshots are of the real app running with the real device and the trained
 
 ### PC application
 
-
 | Live scanner, not connected | Live scanner, connected (camera + sensor data) |
-| ----------------------------- | ------------------------------------------------ |
-|                             |                                                |
+|---|---|
+| <img src="image/screenshot-pc-01-live-scanner-not-connected.png" alt="Live scanner, not connected" width="100%"> | <img src="image/screenshot-pc-02-live-scanner-connected-sensor-data.png" alt="Live scanner, connected (camera + sensor data)" width="100%"> |
 
 
 | Photo from the device sent to the model | Upload tab |
-| ----------------------------------------- | ------------ |
-|                                         |            |
+|---|---|
+| <img src="image/screenshot-pc-03-device-photo-model-result.png" alt="Photo from the device sent to the model" width="100%"> | <img src="image/screenshot-pc-04-upload-photo-tab.png" alt="Upload tab" width="100%"> |
+
+Upload a photo and get the result (example: Acne / Rosacea, 83 % confidence):
+
+<img src="image/screenshot-pc-09-upload-photo-model-result-rosacea.png" alt="Upload a photo: model result Acne / Rosacea 83%" width="80%">
 
 Model results on unseen test images (examples the model got right; the full hit-and-miss test is in [section 13](#13-test-cases-and-model-test)):
 
-
 | Acne / Rosacea | Mole / melanoma | Nail fungus |
-| ---------------- | ----------------- | ------------- |
-|                |                 |             |
+|---|---|---|
+| <img src="image/screenshot-pc-05-model-test-acne.png" alt="Acne / Rosacea" width="100%"> | <img src="image/screenshot-pc-06-model-test-melanoma.png" alt="Mole / melanoma" width="100%"> | <img src="image/screenshot-pc-07-model-test-nail.png" alt="Nail fungus" width="100%"> |
 
 ### Mobile
 
-
 | Phone browser: app, live scanner | Phone browser: model result | Phone: device Wi-Fi dashboard |
-| ---------------------------------- | ----------------------------- | ------------------------------- |
-|                                  |                             |                               |
+|---|---|---|
+| <img src="image/screenshot-mobile-01-live-scanner.png" alt="Phone browser: app, live scanner" width="100%"> | <img src="image/screenshot-mobile-02-model-result.png" alt="Phone browser: model result" width="100%"> | <img src="image/screenshot-mobile-03-wifi-dashboard.png" alt="Phone: device Wi-Fi dashboard" width="100%"> |
 
 The Wi-Fi dashboard (right) is the page the board itself serves at `http://192.168.4.1`. This screenshot was rendered from the same firmware page fed with the device's live data over USB; the sensor values show dashes because no finger or electrodes were attached at that moment.
 
-The dashboard on a PC browser: 
+The dashboard on a PC browser:
+
+<img src="image/screenshot-pc-08-wifi-dashboard.png" alt="Wi-Fi dashboard on PC" width="80%">
 
 ### Photos of the running system
 
-
 | Measurement result on screen | Camera preview on screen |
-| ------------------------------ | -------------------------- |
-|                              |                          |
+|---|---|
+| <img src="image/pc-app-measurement-result-photo.jpg" alt="Measurement result on screen" width="100%"> | <img src="image/pc-app-live-camera-photo.jpg" alt="Camera preview on screen" width="100%"> |
+
+Skin analysis result on screen:
+
+<img src="image/pc-app-skin-analysis-result-photo.jpg" alt="Skin analysis result" width="60%">
 
 ## 11. Technology used
 
