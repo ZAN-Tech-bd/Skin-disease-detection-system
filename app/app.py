@@ -178,8 +178,16 @@ def live_panel():
         except Exception as e:
             st.error(str(e))
 
+    # double-click on the device button (or New measurement) -> clear the old photo / result for the next person
+    if link.reset_pending:
+        link.reset_pending = False
+        st.session_state.pop("device_shot", None)
+        st.rerun(scope="app")
+
     d = link.sensors
     heart_ok = d.get("max30102_ok", True)
+    mstate = d.get("state", "ready")
+    res = link.result if mstate == "done" else None
     chips = [chip("Scanner connected"),
              chip("Camera ready" if link.hello.get("camera", True) else "Camera error", "ok" if link.hello.get("camera", True) else "bad"),
              chip("Heart sensor ready" if heart_ok else "Heart sensor not found", "ok" if heart_ok else "warn"),
@@ -199,19 +207,36 @@ def live_panel():
         elif state == "down":
             st.markdown(f'<div class="step go">{ICON_CLOCK}<div><b>Keep holding…</b> wait for the beep (3 seconds).</div></div>', unsafe_allow_html=True)
         else:
-            st.markdown(f'<div class="step">{ICON_HAND}<div>Hold the device button for <b>3 seconds</b> until it beeps, then release to scan.</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="step">{ICON_HAND}<div><b>Photo:</b> hold the device button for 3 seconds until it beeps, then release.<br>'
+                        f'<b>Next person:</b> double-click the button.</div></div>', unsafe_allow_html=True)
     with side:
-        bpm = d.get("max_bpm")
-        if bpm is None and not heart_ok:
-            bpm = d.get("pulse_bpm")                      # fall back to the Pulse Sensor
-        spo2 = d.get("spo2")
-        ir = d.get("max_ir")
-        hint = "" if not heart_ok else (f"Signal {ir:,.0f}" if d.get("finger") and ir else "Hold a fingertip over the sensor window" + (f" (signal {ir:,.0f})" if ir else ""))
+        if mstate == "done":
+            st.markdown(chip("Measurement complete – values are fixed", "ok"), unsafe_allow_html=True)
+            bpm, spo2, hint = d.get("res_bpm"), d.get("res_spo2"), "Final result"
+        else:
+            bpm = d.get("max_bpm")
+            if bpm is None and not heart_ok:
+                bpm = d.get("pulse_bpm")                  # fall back to the Pulse Sensor
+            spo2 = d.get("spo2")
+            ir = d.get("max_ir")
+            if not heart_ok:
+                hint = ""
+            elif mstate == "measuring":
+                hint = "Measuring… keep your finger still"
+            else:
+                hint = "Hold a fingertip over the sensor window" + (f" (signal {ir:,.0f})" if ir else "")
+            if mstate == "measuring":
+                st.progress(int(d.get("progress", 0)), text="Measuring")
         st.markdown(metric("Heart rate", "—" if bpm is None else f"{bpm:.0f}", "bpm", hint, ICON_HEART), unsafe_allow_html=True)
         st.markdown(metric("Oxygen (SpO₂)", "—" if spo2 is None else f"{spo2:.0f}", "%", "Approximate, not a medical value", ICON_DROP), unsafe_allow_html=True)
+        if mstate == "done" and st.button(":material/restart_alt: New measurement", use_container_width=True, key="new_meas"):
+            link.reset()
 
     st.markdown("**ECG**")
-    if d.get("ecg_leads_off", True):
+    if res and res.get("ecg"):
+        st.line_chart(res["ecg"], height=170, color="#0f766e")
+        st.caption("Saved 5-second ECG from this measurement.")
+    elif d.get("ecg_leads_off", True):
         st.caption("Attach the ECG electrodes to see the waveform.")
     elif link.ecg:
         st.line_chart(list(link.ecg)[-750:], height=170, color="#0f766e")

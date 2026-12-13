@@ -20,9 +20,12 @@ MAX_IMAGE = 2_000_000  # sanity limit for one JPEG
 
 
 def list_ports():
-    """[(device, description)] for every serial port, ESP32 boards first."""
+    """[(device, description)] for every serial port, ESP32 and USB-serial boards first."""
     ports = list(serial.tools.list_ports.comports())
-    ports.sort(key=lambda p: (p.vid != 0x303A, p.device))   # 0x303A = Espressif USB vendor id
+    def rank(p):                                             # 0x303A = Espressif USB vendor id
+        usb = p.vid == 0x303A or "USB" in (p.description or "").upper()   # also USB-UART bridges (CH340/CH343/CP210x)
+        return (0 if p.vid == 0x303A else 1 if usb else 2, p.device)
+    ports.sort(key=rank)
     return [(p.device, p.description) for p in ports]
 
 
@@ -43,6 +46,8 @@ class DeviceLink:
         self.last_seen = 0.0
         self.ecg = collections.deque(maxlen=1500)   # last ~6 s at 250 Hz
         self.button = "up"                           # up | down | focus
+        self.result = None                          # fixed measurement {"bpm","spo2","ecg"} until cleared
+        self.reset_pending = False                  # device was reset (double-click) -> clear the screen
         self.shot_pending = False                   # button held 3 s then released
 
     # ---- connection -------------------------------------------------
@@ -81,6 +86,10 @@ class DeviceLink:
             self._ser.flush()
 
     # ---- commands ---------------------------------------------------
+    def reset(self):
+        """Clear the fixed measurement on the device (same as a double-click)."""
+        self.send("RESET")
+
     def set_led(self, level):
         self.send(f"LED {int(level)}")
 
@@ -132,6 +141,11 @@ class DeviceLink:
                         self.hello = msg
                     elif msg.get("type") == "ecg":
                         self.ecg.extend(msg.get("s", []))
+                    elif msg.get("type") == "result":
+                        self.result = msg
+                    elif msg.get("type") == "reset":
+                        self.result = None
+                        self.reset_pending = True
                     elif msg.get("type") == "button":
                         st = msg.get("state")
                         if st in ("down", "focus"):

@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 840" width="1400" height="840" font-family="Segoe UI,Arial,sans-serif"><rect width="1400" height="840" fill="#f7fafa"/>
+<text x="700" y="30" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1f24">Skin Scanner - circuit diagram (ESP32-S3-CAM)</text>
+<rect x="520" y="50" width="360" height="610" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="700.0" y="74" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">ESP32-S3-CAM</text>
+<text x="700.0" y="648" text-anchor="middle" font-size="11" fill="#64767d">OV2640 camera on board (uses GPIO 4-13, 15-18 - not touched)</text>
+<rect x="40" y="60" width="290" height="185" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="185.0" y="84" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">GY-906 (MLX90614)</text>
+<text x="185.0" y="233" text-anchor="middle" font-size="11" fill="#64767d">skin temperature, I2C 0x5A</text>
+<rect x="40" y="270" width="290" height="175" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="185.0" y="294" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">MAX30102</text>
+<text x="185.0" y="433" text-anchor="middle" font-size="11" fill="#64767d">heart rate + SpO2, I2C 0x57</text>
+<rect x="40" y="470" width="290" height="125" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="185.0" y="494" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">Pulse Sensor Amped</text>
+<text x="185.0" y="583" text-anchor="middle" font-size="11" fill="#64767d">analog heart rate</text>
+<rect x="1070" y="60" width="290" height="205" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="1215.0" y="84" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">AD8232 ECG</text>
+<text x="1215.0" y="253" text-anchor="middle" font-size="11" fill="#64767d">3-lead ECG + lead-off</text>
+<rect x="1070" y="380" width="290" height="110" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="1215.0" y="404" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">Buzzer</text>
+<text x="1215.0" y="478" text-anchor="middle" font-size="11" fill="#64767d">alert / feedback beeps</text>
+<rect x="1070" y="520" width="290" height="125" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="1215.0" y="544" text-anchor="middle" font-weight="700" font-size="16" fill="#0f1f24">Push button</text>
+<text x="1215.0" y="633" text-anchor="middle" font-size="11" fill="#64767d">hold 3 s = photo, double-click = new person</text>
+<circle cx="520" cy="90" r="4" fill="#dc2626"/>
+<text x="530" y="94" text-anchor="start" font-size="12" fill="#0f1f24">5V</text>
+<circle cx="520" cy="190" r="4" fill="#dc2626"/>
+<text x="530" y="194" text-anchor="start" font-size="12" fill="#0f1f24">3V3</text>
+<circle cx="520" cy="290" r="4" fill="#374151"/>
+<text x="530" y="294" text-anchor="start" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="520" cy="390" r="4" fill="#2563eb"/>
+<text x="530" y="394" text-anchor="start" font-size="12" fill="#0f1f24">GPIO 41 (SDA)</text>
+<circle cx="520" cy="450" r="4" fill="#d97706"/>
+<text x="530" y="454" text-anchor="start" font-size="12" fill="#0f1f24">GPIO 42 (SCL)</text>
+<circle cx="520" cy="570" r="4" fill="#16a34a"/>
+<text x="530" y="574" text-anchor="start" font-size="12" fill="#0f1f24">GPIO 1 (ADC)</text>
+<circle cx="330" cy="80" r="4" fill="#dc2626"/>
+<text x="320" y="84" text-anchor="end" font-size="12" fill="#0f1f24">VCC 5V</text>
+<circle cx="330" cy="115" r="4" fill="#374151"/>
+<text x="320" y="119" text-anchor="end" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="330" cy="150" r="4" fill="#2563eb"/>
+<text x="320" y="154" text-anchor="end" font-size="12" fill="#0f1f24">SDA</text>
+<circle cx="330" cy="185" r="4" fill="#d97706"/>
+<text x="320" y="189" text-anchor="end" font-size="12" fill="#0f1f24">SCL</text>
+<circle cx="330" cy="305" r="4" fill="#dc2626"/>
+<text x="320" y="309" text-anchor="end" font-size="12" fill="#0f1f24">VIN 3V3</text>
+<circle cx="330" cy="335" r="4" fill="#374151"/>
+<text x="320" y="339" text-anchor="end" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="330" cy="365" r="4" fill="#2563eb"/>
+<text x="320" y="369" text-anchor="end" font-size="12" fill="#0f1f24">SDA</text>
+<circle cx="330" cy="395" r="4" fill="#d97706"/>
+<text x="320" y="399" text-anchor="end" font-size="12" fill="#0f1f24">SCL</text>
+<circle cx="330" cy="505" r="4" fill="#dc2626"/>
+<text x="320" y="509" text-anchor="end" font-size="12" fill="#0f1f24">VCC 3V3</text>
+<circle cx="330" cy="535" r="4" fill="#374151"/>
+<text x="320" y="539" text-anchor="end" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="330" cy="565" r="4" fill="#16a34a"/>
+<text x="320" y="569" text-anchor="end" font-size="12" fill="#0f1f24">Signal</text>
+<polyline points="365,80 365,90" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,80 365,80" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="365" cy="80" r="3.6" fill="#dc2626"/>
+<polyline points="365,90 520,90" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="365" cy="90" r="3.6" fill="#dc2626"/>
+<polyline points="425,115 425,535" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,115 425,115" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="425" cy="115" r="3.6" fill="#374151"/>
+<polyline points="330,335 425,335" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="425" cy="335" r="3.6" fill="#374151"/>
+<polyline points="330,535 425,535" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="425" cy="535" r="3.6" fill="#374151"/>
+<polyline points="425,290 520,290" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="425" cy="290" r="3.6" fill="#374151"/>
+<polyline points="455,150 455,390" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,150 455,150" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="455" cy="150" r="3.6" fill="#2563eb"/>
+<polyline points="330,365 455,365" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="455" cy="365" r="3.6" fill="#2563eb"/>
+<polyline points="455,390 520,390" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="455" cy="390" r="3.6" fill="#2563eb"/>
+<polyline points="485,185 485,450" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,185 485,185" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="485" cy="185" r="3.6" fill="#d97706"/>
+<polyline points="330,395 485,395" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="485" cy="395" r="3.6" fill="#d97706"/>
+<polyline points="485,450 520,450" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="485" cy="450" r="3.6" fill="#d97706"/>
+<polyline points="395,190 395,505" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,305 395,305" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="395" cy="305" r="3.6" fill="#dc2626"/>
+<polyline points="330,505 395,505" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="395" cy="505" r="3.6" fill="#dc2626"/>
+<polyline points="395,190 520,190" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="395" cy="190" r="3.6" fill="#dc2626"/>
+<polyline points="500,565 500,570" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="330,565 500,565" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="500" cy="565" r="3.6" fill="#16a34a"/>
+<polyline points="500,570 520,570" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="500" cy="570" r="3.6" fill="#16a34a"/>
+<circle cx="880" cy="110" r="4" fill="#dc2626"/>
+<text x="870" y="114" text-anchor="end" font-size="12" fill="#0f1f24">3V3</text>
+<circle cx="880" cy="170" r="4" fill="#374151"/>
+<text x="870" y="174" text-anchor="end" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="880" cy="230" r="4" fill="#16a34a"/>
+<text x="870" y="234" text-anchor="end" font-size="12" fill="#0f1f24">GPIO 2 (ADC)</text>
+<circle cx="880" cy="290" r="4" fill="#16a34a"/>
+<text x="870" y="294" text-anchor="end" font-size="12" fill="#0f1f24">GPIO 14</text>
+<circle cx="880" cy="350" r="4" fill="#16a34a"/>
+<text x="870" y="354" text-anchor="end" font-size="12" fill="#0f1f24">GPIO 21</text>
+<circle cx="880" cy="410" r="4" fill="#16a34a"/>
+<text x="870" y="414" text-anchor="end" font-size="12" fill="#0f1f24">GPIO 47</text>
+<circle cx="880" cy="550" r="4" fill="#16a34a"/>
+<text x="870" y="554" text-anchor="end" font-size="12" fill="#0f1f24">GPIO 38</text>
+<circle cx="1070" cy="90" r="4" fill="#dc2626"/>
+<text x="1080" y="94" text-anchor="start" font-size="12" fill="#0f1f24">3.3V</text>
+<circle cx="1070" cy="125" r="4" fill="#374151"/>
+<text x="1080" y="129" text-anchor="start" font-size="12" fill="#0f1f24">GND</text>
+<circle cx="1070" cy="160" r="4" fill="#16a34a"/>
+<text x="1080" y="164" text-anchor="start" font-size="12" fill="#0f1f24">OUTPUT</text>
+<circle cx="1070" cy="195" r="4" fill="#16a34a"/>
+<text x="1080" y="199" text-anchor="start" font-size="12" fill="#0f1f24">LO+</text>
+<circle cx="1070" cy="230" r="4" fill="#16a34a"/>
+<text x="1080" y="234" text-anchor="start" font-size="12" fill="#0f1f24">LO-</text>
+<circle cx="1070" cy="415" r="4" fill="#16a34a"/>
+<text x="1080" y="419" text-anchor="start" font-size="12" fill="#0f1f24">+</text>
+<circle cx="1070" cy="460" r="4" fill="#374151"/>
+<text x="1080" y="464" text-anchor="start" font-size="12" fill="#0f1f24">-</text>
+<circle cx="1070" cy="550" r="4" fill="#16a34a"/>
+<text x="1080" y="554" text-anchor="start" font-size="12" fill="#0f1f24">one side</text>
+<circle cx="1070" cy="595" r="4" fill="#374151"/>
+<text x="1080" y="599" text-anchor="start" font-size="12" fill="#0f1f24">other side</text>
+<polyline points="930,90 930,110" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="930,90 1070,90" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="930" cy="90" r="3.6" fill="#dc2626"/>
+<polyline points="880,110 930,110" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="930" cy="110" r="3.6" fill="#dc2626"/>
+<polyline points="960,125 960,595" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="960,125 1070,125" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="960" cy="125" r="3.6" fill="#374151"/>
+<polyline points="960,460 1070,460" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="960" cy="460" r="3.6" fill="#374151"/>
+<polyline points="960,595 1070,595" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="960" cy="595" r="3.6" fill="#374151"/>
+<polyline points="880,170 960,170" fill="none" stroke="#374151" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="960" cy="170" r="3.6" fill="#374151"/>
+<polyline points="990,160 990,230" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="990,160 1070,160" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="990" cy="160" r="3.6" fill="#16a34a"/>
+<polyline points="880,230 990,230" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="990" cy="230" r="3.6" fill="#16a34a"/>
+<polyline points="1010,195 1010,290" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="1010,195 1070,195" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1010" cy="195" r="3.6" fill="#16a34a"/>
+<polyline points="880,290 1010,290" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1010" cy="290" r="3.6" fill="#16a34a"/>
+<polyline points="1030,230 1030,350" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="1030,230 1070,230" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1030" cy="230" r="3.6" fill="#16a34a"/>
+<polyline points="880,350 1030,350" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1030" cy="350" r="3.6" fill="#16a34a"/>
+<polyline points="1040,410 1040,415" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="1040,415 1070,415" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1040" cy="415" r="3.6" fill="#16a34a"/>
+<polyline points="880,410 1040,410" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1040" cy="410" r="3.6" fill="#16a34a"/>
+<polyline points="1050,550 1050,550" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="1050,550 1070,550" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1050" cy="550" r="3.6" fill="#16a34a"/>
+<polyline points="880,550 1050,550" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="1050" cy="550" r="3.6" fill="#16a34a"/>
+<text x="60" y="700" font-size="14" font-weight="700" fill="#0f1f24">Wire colours</text>
+<line x1="60" y1="724" x2="96" y2="724" stroke="#dc2626" stroke-width="3"/><text x="106" y="728" font-size="13" fill="#0f1f24">Power (5V / 3V3)</text>
+<line x1="60" y1="746" x2="96" y2="746" stroke="#374151" stroke-width="3"/><text x="106" y="750" font-size="13" fill="#0f1f24">Ground</text>
+<line x1="60" y1="768" x2="96" y2="768" stroke="#2563eb" stroke-width="3"/><text x="106" y="772" font-size="13" fill="#0f1f24">I2C SDA</text>
+<line x1="60" y1="790" x2="96" y2="790" stroke="#d97706" stroke-width="3"/><text x="106" y="794" font-size="13" fill="#0f1f24">I2C SCL</text>
+<line x1="60" y1="812" x2="96" y2="812" stroke="#16a34a" stroke-width="3"/><text x="106" y="816" font-size="13" fill="#0f1f24">Signal</text>
+<text x="360" y="715" font-size="13" fill="#374151">- GY-906 is powered from 5V (its on-board regulator makes 3.3V). Check the silkscreen: HW-691 lists SCL before SDA.</text>
+<text x="360" y="739" font-size="13" fill="#374151">- MAX30102, Pulse Sensor and AD8232 must be on 3V3 only (ESP32-S3 ADC and I/O are not 5V tolerant).</text>
+<text x="360" y="763" font-size="13" fill="#374151">- GY-906 and MAX30102 share one I2C bus (GPIO 41 / GPIO 42) at 50 kHz so the SMBus sensor stays happy.</text>
+<text x="360" y="787" font-size="13" fill="#374151">- All sensor pins (1, 2, 14, 21, 38, 41, 42, 47) are separate from the camera pins (4-13, 15-18).</text>
+</svg>

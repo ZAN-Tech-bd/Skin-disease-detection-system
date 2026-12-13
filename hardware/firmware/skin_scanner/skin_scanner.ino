@@ -17,7 +17,9 @@
                    IMG <n>\n<n JPEG bytes>\n  answer to CAPTURE
                    ERR <message>\n
                        {"type":"ecg","s":[...]}\n  ECG samples (250 Hz, 50 per message)
-    PC -> device   PING | CAPTURE (VGA photo) | FRAME (small preview) | BUZZ <ms> | LED <n> (ignored)
+                   {"type":"result","bpm":..,"spo2":..,"ecg":[...]}\n  fixed measurement result (once per person)
+                   {"type":"reset"}\n         measurement cleared (double-click or RESET)
+    PC -> device   PING | RESET | CAPTURE (VGA photo) | FRAME (small preview) | BUZZ <ms> | LED <n> (ignored)
 */
 #include <Arduino.h>
 #include <Wire.h>
@@ -43,17 +45,24 @@ static unsigned long lastSensors = 0;
 static String cmdBuf;
 
 // ------------------------------------------------------------------ buzzer / button
+static void resetMeasurement();
+static int seqLeft = 0; static bool seqOn = false; static unsigned long seqAt = 0;
+static void beepN(int n) { seqLeft = n; seqOn = false; seqAt = millis(); }
 static unsigned long buzzUntil = 0;
 static void buzz(unsigned ms) {
   digitalWrite(PIN_BUZZER, HIGH);
   buzzUntil = millis() + ms;
 }
 static void buzzService() {
+  if (seqLeft > 0 && (long)(millis() - seqAt) >= 0) {
+    if (!seqOn) { digitalWrite(PIN_BUZZER, HIGH); seqOn = true; seqAt = millis() + 110; }
+    else { digitalWrite(PIN_BUZZER, LOW); seqOn = false; seqLeft--; seqAt = millis() + 130; }
+  }
   if (buzzUntil && (long)(millis() - buzzUntil) >= 0) { digitalWrite(PIN_BUZZER, LOW); buzzUntil = 0; }
 }
 
 static bool lastButton = false;
-static unsigned long lastButtonMs = 0, buttonDownAt = 0;
+static unsigned long lastButtonMs = 0, buttonDownAt = 0, lastClickAt = 0;
 static bool buttonDown = false, buttonFocused = false;
 static const unsigned long HOLD_MS = 3000;           // hold this long to "focus", release to take the photo
 static void buttonService() {
@@ -70,7 +79,13 @@ static void buttonService() {
   } else if (!down && lastButton && now - lastButtonMs > 50) {
     lastButtonMs = now;
     if (buttonFocused) { buzz(80); Serial.println("{\"type\":\"button\",\"state\":\"shot\"}"); }
-    else Serial.println("{\"type\":\"button\",\"state\":\"cancel\"}");
+    else {
+      Serial.println("{\"type\":\"button\",\"state\":\"cancel\"}");
+      if (now - buttonDownAt < 600) {                  // a quick click; two in a row = double-click = start over
+        if (lastClickAt && now - lastClickAt < 600) { lastClickAt = 0; resetMeasurement(); }
+        else lastClickAt = now;
+      }
+    }
     buttonFocused = false;
   }
   lastButton = down;
@@ -246,7 +261,8 @@ static int ecgRaw = 0;
 static uint16_t ecgBuf[50];
 static int ecgN = 0;
 static unsigned long lastEcgUs = 0;
-static uint16_t ecgRing[250];                        // last 1 s for the Wi-Fi dashboard
+#define ECG_RING 1250
+static uint16_t ecgRing[ECG_RING];                   // last 5 s (Wi-Fi dashboard + result snapshot)
 static int ecgRingPos = 0;
 static void ecgService() {                           // 250 Hz, sent 50 samples at a time
   unsigned long us = micros();
@@ -254,7 +270,7 @@ static void ecgService() {                           // 250 Hz, sent 50 samples 
   lastEcgUs = us;
   ecgRaw = analogRead(PIN_ECG_ADC);
   ecgBuf[ecgN++] = (uint16_t)ecgRaw;
-  ecgRing[ecgRingPos] = (uint16_t)ecgRaw; ecgRingPos = (ecgRingPos + 1) % 250;
+  ecgRing[ecgRingPos] = (uint16_t)ecgRaw; ecgRingPos = (ecgRingPos + 1) % ECG_RING;
   if (ecgN >= 50) {
     String m = "{\"type\":\"ecg\",\"s\":[";
     for (int i = 0; i < 50; i++) { if (i) m += ','; m += ecgBuf[i]; }
@@ -264,6 +280,86 @@ static void ecgService() {                           // 250 Hz, sent 50 samples 
   }
 }
 #endif
+
+// ------------------------------------------------------------------ one-shot measurement
+// READY -> (finger on sensor) MEASURING for MEASURE_MS of good signal -> DONE (values stay fixed)
+// Double-click the button (or the RESET command) clears it for the next person.
+enum { M_READY, M_MEASURING, M_DONE };
+static int mState = M_READY;
+static unsigned long mAccum = 0, mLastTick = 0, mLastSignal = 0, mLastSample = 0;
+static float bpmS[40], spoS[40]; static int nBpm = 0, nSpo = 0;
+static float resBpm = NAN, resSpo2 = NAN;
+static uint16_t ecgSnap[ECG_RING]; static int ecgSnapN = 0;
+
+static float medianOf(float *a, int n) {
+  if (n == 0) return NAN;
+  for (int i = 1; i < n; i++) { float k = a[i]; int j = i - 1; while (j >= 0 && a[j] > k) { a[j + 1] = a[j]; j--; } a[j + 1] = k; }
+  return a[n / 2];
+}
+
+static void sendResult() {
+  String m = "{\"type\":\"result\"";
+  m += ",\"bpm\":"; m += isnan(resBpm) ? String("null") : String(resBpm, 0);
+  m += ",\"spo2\":"; m += isnan(resSpo2) ? String("null") : String(resSpo2, 0);
+  m += ",\"ecg\":[";
+  for (int i = 0; i < ecgSnapN; i++) { if (i) m += ','; m += ecgSnap[i]; }
+  m += "]}";
+  Serial.println(m);
+}
+
+static void resetMeasurement() {
+  mState = M_READY; mAccum = 0; nBpm = nSpo = 0; resBpm = resSpo2 = NAN; ecgSnapN = 0;
+#if USE_MAX30102
+  spoN = 0; spoPos = 0; maxBpm = NAN; maxAvg = 0;
+#endif
+  buzz(250);
+  Serial.println("{\"type\":\"reset\"}");
+}
+
+static void measureService() {
+  if (mState == M_DONE) return;
+  unsigned long now = millis();
+  float bpm = NAN, spo = NAN; bool signal = false;
+#if USE_MAX30102
+  if (maxOk) { signal = maxIr >= FINGER_IR_MIN; bpm = maxBpm; spo = signal ? spo2Calc() : NAN; }
+#endif
+#if USE_PULSE
+  if (!signal && !isnan(pulseBpm)
+#if USE_MAX30102
+      && !maxOk
+#endif
+     ) { signal = true; bpm = pulseBpm; }
+#endif
+  if (signal) mLastSignal = now;
+  if (mState == M_READY) {
+    if (signal) { mState = M_MEASURING; mAccum = 0; nBpm = nSpo = 0; mLastTick = now; mLastSample = now; buzz(60); }
+    return;
+  }
+  // MEASURING
+  if (!signal && now - mLastSignal > 3000) {            // finger lifted: start again
+    mState = M_READY; mAccum = 0; nBpm = nSpo = 0; return;
+  }
+  if (signal) mAccum += now - mLastTick;
+  mLastTick = now;
+  if (signal && now - mLastSample >= 500) {
+    mLastSample = now;
+    if (!isnan(bpm) && nBpm < 40) bpmS[nBpm++] = bpm;
+    if (!isnan(spo) && nSpo < 40) spoS[nSpo++] = spo;
+  }
+  if (mAccum >= MEASURE_MS && nBpm >= 5) {
+    resBpm = medianOf(bpmS, nBpm);
+    resSpo2 = nSpo >= 5 ? medianOf(spoS, nSpo) : NAN;
+    ecgSnapN = 0;
+#if USE_ECG
+    if (!(digitalRead(PIN_ECG_LO_P) || digitalRead(PIN_ECG_LO_N))) {
+      for (int i = 0; i < ECG_RING; i += 2) ecgSnap[ecgSnapN++] = ecgRing[(ecgRingPos + i) % ECG_RING];   // 125 Hz, 5 s
+    }
+#endif
+    mState = M_DONE;
+    beepN(3);
+    sendResult();
+  }
+}
 
 // ------------------------------------------------------------------ report
 static void appendNum(String &s, const char *key, float v, int digits) {
@@ -295,6 +391,10 @@ static String buildSensors() {
   j += String(",\"ecg_leads_off\":") + (leadsOff ? "true" : "false");
   appendNum(j, "ecg_raw", leadsOff ? NAN : (float)ecgRaw, 0);
 #endif
+  j += String(",\"state\":\"") + (mState == M_DONE ? "done" : mState == M_MEASURING ? "measuring" : "ready") + "\"";
+  j += ",\"progress\":" + String(mState == M_DONE ? 100 : (int)min(100UL, mAccum * 100UL / MEASURE_MS));
+  appendNum(j, "res_bpm", resBpm, 0);
+  appendNum(j, "res_spo2", resSpo2, 0);
   j += String(",\"button\":") + (buttonDown ? "true" : "false");
   j += "}";
   return j;
@@ -318,7 +418,8 @@ static void sendHello() {
 // ------------------------------------------------------------------ commands
 static void handleCommand(String cmd) {
   cmd.trim();
-  if (cmd == "PING") sendHello();
+  if (cmd == "PING") { sendHello(); if (mState == M_DONE) sendResult(); }
+  else if (cmd == "RESET") resetMeasurement();
   else if (cmd == "CAPTURE") sendCapture(false);
   else if (cmd == "FRAME") sendCapture(true);
   else if (cmd.startsWith("BUZZ ")) buzz((unsigned)constrain(cmd.substring(5).toInt(), 1, 2000));
@@ -334,11 +435,22 @@ static void webSetup() {
   server.on("/api/sensors", []() { server.sendHeader("Cache-Control", "no-store"); server.send(200, "application/json", buildSensors()); });
   server.on("/api/ecg", []() {
     String m = "{\"s\":[";
-    for (int i = 0; i < 250; i++) { if (i) m += ','; m += ecgRing[(ecgRingPos + i) % 250]; }
+    for (int i = 0; i < 250; i++) { if (i) m += ','; m += ecgRing[(ecgRingPos + ECG_RING - 250 + i) % ECG_RING]; }
     m += "]}";
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", m);
   });
+  server.on("/api/result", []() {
+    String m = String("{\"state\":\"") + (mState == M_DONE ? "done" : mState == M_MEASURING ? "measuring" : "ready") + "\"";
+    m += ",\"bpm\":"; m += isnan(resBpm) ? String("null") : String(resBpm, 0);
+    m += ",\"spo2\":"; m += isnan(resSpo2) ? String("null") : String(resSpo2, 0);
+    m += ",\"ecg\":[";
+    for (int i = 0; i < ecgSnapN; i++) { if (i) m += ','; m += ecgSnap[i]; }
+    m += "]}";
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", m);
+  });
+  server.on("/api/reset", []() { resetMeasurement(); server.send(200, "application/json", "{\"ok\":true}"); });
   server.on("/frame.jpg", []() {
     if (!cameraOk) { server.send(503, "text/plain", "camera not initialised"); return; }
     setSize(FRAMESIZE_QVGA);
@@ -400,6 +512,7 @@ void loop() {
 #if USE_WIFI
   server.handleClient();
 #endif
+  measureService();
   buttonService();
   buzzService();
   if (millis() - lastSensors >= SENSOR_PERIOD_MS) {

@@ -54,3 +54,6 @@
 #define MAX_LED_CURRENT   0x5F     // 0x00-0xFF (0x1F = 6 mA, 0x5F = 19 mA, 0xFF = 51 mA). Raise it if the finger is farther away.
 #define MAX_ADC_RANGE     8192     // 2048 / 4096 / 8192 / 16384. Lower = more sensitive but saturates when the finger touches.
 #define MAX_FINGER_IR_MIN 12000    // IR level that counts as "finger present" (was 50000 for a touching finger)
+
+// ---------- One-shot measurement ----------
+#define MEASURE_MS        15000UL  // keep the finger still this long; the result is then locked until double-click / RESET

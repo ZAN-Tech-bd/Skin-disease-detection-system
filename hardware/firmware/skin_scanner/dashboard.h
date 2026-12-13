@@ -18,12 +18,19 @@ header svg{width:30px;height:30px;color:var(--brand)}h1{font-size:1.35rem;margin
 .hint{color:var(--mute);font-size:.8rem;min-height:1.1em}
 .full{grid-column:1/-1}canvas{width:100%;height:150px;display:block}
 img{width:100%;border-radius:12px;display:block;background:#0003;aspect-ratio:4/3;object-fit:cover}
+.prog{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0 4px}.prog>div{height:100%;width:0;background:var(--brand);transition:width .4s}
+.badge{display:inline-block;font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--line);color:var(--mute)}
+.badge.done{background:rgba(22,163,74,.15);color:#16a34a}.badge.meas{background:rgba(37,99,235,.15);color:#2563eb}
+button{font:inherit;font-weight:600;border:1px solid var(--brand);color:var(--brand);background:transparent;border-radius:12px;padding:8px 14px;cursor:pointer}
+button svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
 .info{display:flex;gap:10px;align-items:flex-start;background:rgba(15,118,110,.1);border:1px solid rgba(15,118,110,.35);border-radius:14px;padding:12px 14px;font-size:.88rem}
 .info svg{width:20px;height:20px;flex:none;color:var(--brand);margin-top:1px}
 </style></head><body><div class="wrap">
 <header><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M12 8v6M9 11h6"/></svg>
 <div><h1>Skin Scanner</h1><p>Live health monitor</p></div><div class="pill"><span class="dot" id="dot"></span><span id="st">Connecting</span></div></header>
 <div class="grid">
+<div class="card full"><div class="k">Measurement <span class="badge" id="mb">Ready</span><span style="margin-left:auto"><button id="rs" onclick="fetch('/api/reset').then(tick)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>New measurement</button></span></div>
+<div class="prog"><div id="pg"></div></div><div class="hint" id="mh">Place a fingertip over the sensor and hold still for about 15 seconds.</div></div>
 <div class="card"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Heart rate</div>
 <div class="v"><span id="bpm">--</span> <small>bpm</small></div><div class="hint" id="fh"></div></div>
 <div class="card"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s7 6.6 7 11.3a7 7 0 0 1-14 0c0-4.7 7-11.3 7-11.3z"/></svg>Oxygen (SpO2)</div>
@@ -38,12 +45,18 @@ img{width:100%;border-radius:12px;display:block;background:#0003;aspect-ratio:4/
 <script>
 const $=id=>document.getElementById(id);let busy=false;
 async function j(u){const r=await fetch(u,{cache:'no-store'});return r.json()}
+let snap=null,snapFor='';
 async function tick(){if(busy)return;busy=true;try{
  const s=await j('/api/sensors');$('dot').className='dot on';$('st').textContent='Connected';
- $('bpm').textContent=s.max_bpm??s.pulse_bpm??'--';$('spo2').textContent=s.spo2??'--';
- $('fh').textContent=s.finger?'':(s.max30102_ok?'Place a finger on the sensor':'Heart sensor not detected');
- const b=s.button?'Button pressed':'';$('bh').textContent=b;
- const e=await j('/api/ecg');draw(e.s,s.ecg_leads_off);
+ const done=s.state==='done',meas=s.state==='measuring';
+ $('mb').textContent=done?'Done':meas?'Measuring':'Ready';$('mb').className='badge '+(done?'done':meas?'meas':'');
+ $('pg').style.width=s.progress+'%';
+ $('mh').textContent=done?'Result is saved. Press New measurement or double-click the device button for the next person.':meas?'Keep your finger still...':(s.max30102_ok?'Place a fingertip over the sensor and hold still for about 15 seconds.':'Heart sensor not detected');
+ const bpm=done?s.res_bpm:(s.max_bpm??s.pulse_bpm),sp=done?s.res_spo2:s.spo2;
+ $('bpm').textContent=bpm??'--';$('spo2').textContent=sp??'--';
+ $('fh').textContent=done?'Final result':'';
+ if(done){if(!snap){snap=(await j('/api/result')).ecg}draw(snap,!snap.length)}else{snap=null;const e=await j('/api/ecg');draw(e.s,s.ecg_leads_off)}
+ $('bh').textContent=s.button?'Button pressed':'';
 }catch(x){$('dot').className='dot';$('st').textContent='Offline'}busy=false}
 function draw(a,off){const c=$('ecg'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
  $('eh').textContent=off?'Attach the ECG electrodes to see the waveform':'';if(off||!a.length)return;

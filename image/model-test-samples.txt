@@ -1,0 +1,12 @@
+PASS  true=Acne and Rosacea Photos | predicted=Acne and Rosacea Photos (87.7%) | in top-3: True
+PASS  true=Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions | predicted=Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions (49.6%) | in top-3: True
+PASS  true=Atopic Dermatitis Photos | predicted=Atopic Dermatitis Photos (87.8%) | in top-3: True
+PASS  true=Bullous Disease Photos | predicted=Bullous Disease Photos (82.8%) | in top-3: True
+MISS  true=Cellulitis Impetigo and other Bacterial Infections | predicted=Vascular Tumors (31.9%) | in top-3: False
+PASS  true=Eczema Photos | predicted=Eczema Photos (85.3%) | in top-3: True
+PASS  true=Exanthems and Drug Eruptions | predicted=Exanthems and Drug Eruptions (91.5%) | in top-3: True
+PASS  true=Hair Loss Photos Alopecia and other Hair Diseases | predicted=Hair Loss Photos Alopecia and other Hair Diseases (90.5%) | in top-3: True
+MISS  true=Herpes HPV and other STDs Photos | predicted=Seborrheic Keratoses and other Benign Tumors (19.9%) | in top-3: True
+PASS  true=Light Diseases and Disorders of Pigmentation | predicted=Light Diseases and Disorders of Pigmentation (84.5%) | in top-3: True
+PASS  true=Lupus and other Connective Tissue diseases | predicted=Lupus and other Connective Tissue diseases (38.7%) | in top-3: True
+PASS  true=Melanoma Skin Cancer Nevi and Moles | predicted=Melanoma Skin Cancer Nevi and Moles (81.7%) | in top-3: True
