@@ -26,6 +26,7 @@ hardware/
 | Part | Used for | Connection |
 | --- | --- | --- |
 | ESP32-S3-CAM board with OV2640 and PSRAM | camera + brain + USB/Wi-Fi | USB-C cable (CH343 USB-serial port) |
+| Digital temperature module (RBD-2084, LM393) | warm / normal check (ON/OFF only, no degrees), reported as `temp_hot` | DO to GPIO3, VCC to **3.3V**, GND. Set the trip temperature with its blue screw; `TEMP_ACTIVE_HIGH` in `config.h` flips the polarity |
 | GY-906 (MLX90614, HW-691) | contact-free **skin temperature** (optional, see troubleshooting) | I2C SDA GPIO41, SCL GPIO42, VCC 5V |
 | MAX30102 | **heart rate + SpO2** (finger) | I2C SDA GPIO41, SCL GPIO42, VIN 3V3 |
 | Pulse Sensor Amped | heart rate backup (analog) | Signal GPIO1, VCC 3V3 |

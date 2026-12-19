@@ -144,6 +144,7 @@ def _icon(path, color="currentColor"):
 
 ICON_HEART = _icon('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>', "#e11d48")
 ICON_DROP = _icon('<path d="M12 2.7s7 6.6 7 11.3a7 7 0 0 1-14 0c0-4.7 7-11.3 7-11.3z"/>', "#2563eb")
+ICON_THERMO = _icon('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>', "#f97316")
 ICON_HAND = _icon('<path d="M12 22a6 6 0 0 0 6-6V9a2 2 0 0 0-4 0v-3a2 2 0 0 0-4 0v1a2 2 0 0 0-4 0v9a6 6 0 0 0 6 6z"/>')
 ICON_CLOCK = _icon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>')
 ICON_CHECK = _icon('<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/>')
@@ -197,11 +198,15 @@ def live_panel():
 
     cam, side = st.columns([3, 2], gap="medium")
     with cam:
-        try:
-            st.image(link.capture(timeout=3, cmd="FRAME"), use_container_width=True)
-        except Exception:
-            st.caption("Waiting for camera frame…")
         state = link.button
+        cam_on = st.toggle(":material/videocam: Show live camera", key="cam_on")
+        if cam_on or state in ("down", "focus"):          # live view only while the camera is in use
+            try:
+                st.image(link.capture(timeout=3, cmd="FRAME"), use_container_width=True)
+            except Exception:
+                st.caption("Waiting for camera frame…")
+        else:
+            st.caption("Camera is off. It turns on when you hold the device button, or switch it on above.")
         if state == "focus":
             st.markdown(f'<div class="step go">{ICON_CHECK}<div><b>Focused.</b> Release the button to take the photo.</div></div>', unsafe_allow_html=True)
         elif state == "down":
@@ -229,6 +234,12 @@ def live_panel():
                 st.progress(int(d.get("progress", 0)), text="Measuring")
         st.markdown(metric("Heart rate", "—" if bpm is None else f"{bpm:.0f}", "bpm", hint, ICON_HEART), unsafe_allow_html=True)
         st.markdown(metric("Oxygen (SpO₂)", "—" if spo2 is None else f"{spo2:.0f}", "%", "Approximate, not a medical value", ICON_DROP), unsafe_allow_html=True)
+        tc = d.get("temp_c")
+        if tc is None:
+            t_hint = "Temperature sensor not detected"
+        else:
+            t_hint = "Warm: skin contact" if d.get("temp_hot") else "Touch the sensor with a finger and wait a few seconds"
+        st.markdown(metric("Body temperature", "—" if tc is None else f"{tc:.1f}", "°C", t_hint, ICON_THERMO), unsafe_allow_html=True)
         if mstate == "done" and st.button(":material/restart_alt: New measurement", use_container_width=True, key="new_meas"):
             link.reset()
 

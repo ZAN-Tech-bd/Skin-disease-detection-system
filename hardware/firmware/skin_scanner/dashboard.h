@@ -35,10 +35,12 @@ button svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
 <div class="v"><span id="bpm">--</span> <small>bpm</small></div><div class="hint" id="fh"></div></div>
 <div class="card"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s7 6.6 7 11.3a7 7 0 0 1-14 0c0-4.7 7-11.3 7-11.3z"/></svg>Oxygen (SpO2)</div>
 <div class="v"><span id="spo2">--</span> <small>%</small></div><div class="hint">Approximate value, not a medical measurement</div></div>
+<div class="card full"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>Body temperature</div>
+<div class="v"><span id="bt">--</span> <small>&deg;C</small></div><div class="hint" id="bth">Touch the sensor with a finger to check</div></div>
 <div class="card full"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>ECG</div>
 <canvas id="ecg" width="900" height="150"></canvas><div class="hint" id="eh"></div></div>
-<div class="card full"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</div>
-<div style="height:8px"></div><img id="cam" alt="Live camera"><div class="hint" id="bh" style="margin-top:8px"></div></div>
+<div class="card full"><div class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera<span style="margin-left:auto"><button id="cb" onclick="setCam(!camOn)">Start camera</button></span></div>
+<div style="height:8px"></div><img id="cam" alt="Live camera" style="display:none"><div class="hint" id="ch">Camera is off. It starts when you press the device button or tap Start camera.</div><div class="hint" id="bh" style="margin-top:8px"></div></div>
 <div class="info full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
 <div><b>Skin analysis needs the PC.</b> Sensors and camera work here on their own. To check a photo with the AI model, connect the board to the PC with the USB cable and open the Skin Check app.</div></div>
 </div></div>
@@ -55,14 +57,19 @@ async function tick(){if(busy)return;busy=true;try{
  const bpm=done?s.res_bpm:(s.max_bpm??s.pulse_bpm),sp=done?s.res_spo2:s.spo2;
  $('bpm').textContent=bpm??'--';$('spo2').textContent=sp??'--';
  $('fh').textContent=done?'Final result':'';
+ $('bt').textContent=s.temp_c==null?'--':s.temp_c.toFixed(1);
+ $('bth').textContent=s.temp_c==null?'Temperature sensor not detected':(s.temp_hot?'Warm: skin contact':'Touch the sensor with a finger and wait a few seconds');
  if(done){if(!snap){snap=(await j('/api/result')).ecg}draw(snap,!snap.length)}else{snap=null;const e=await j('/api/ecg');draw(e.s,s.ecg_leads_off)}
- $('bh').textContent=s.button?'Button pressed':'';
+ $('bh').textContent=s.button?'Button pressed':'';if(s.button&&!camOn)setCam(true);
 }catch(x){$('dot').className='dot';$('st').textContent='Offline'}busy=false}
 function draw(a,off){const c=$('ecg'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
  $('eh').textContent=off?'Attach the ECG electrodes to see the waveform':'';if(off||!a.length)return;
  let lo=Math.min(...a),hi=Math.max(...a);if(hi-lo<50){hi=lo+50}
  g.strokeStyle='#0f766e';g.lineWidth=2;g.beginPath();
  a.forEach((v,i)=>{const x=i/(a.length-1)*c.width,y=c.height-8-(v-lo)/(hi-lo)*(c.height-16);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
-const cam=$('cam');cam.onload=()=>setTimeout(()=>cam.src='/frame.jpg?'+Date.now(),120);cam.onerror=()=>setTimeout(()=>cam.src='/frame.jpg?'+Date.now(),1000);
-cam.src='/frame.jpg?'+Date.now();setInterval(tick,700);tick();
+const cam=$('cam');let camOn=false;
+function setCam(on){camOn=on;$('cb').textContent=on?'Stop camera':'Start camera';cam.style.display=on?'block':'none';
+ $('ch').style.display=on?'none':'';if(on)cam.src='/frame.jpg?'+Date.now();else cam.removeAttribute('src')}
+cam.onload=()=>{if(camOn)setTimeout(()=>cam.src='/frame.jpg?'+Date.now(),120)};cam.onerror=()=>{if(camOn)setTimeout(()=>cam.src='/frame.jpg?'+Date.now(),1000)};
+setInterval(tick,700);tick();
 </script></body></html>)HTML";

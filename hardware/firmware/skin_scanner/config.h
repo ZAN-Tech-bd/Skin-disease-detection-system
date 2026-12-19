@@ -29,7 +29,8 @@
 #define PIN_ECG_ADC     2   // AD8232 OUTPUT (ADC1_CH1)
 #define PIN_ECG_LO_P   14   // AD8232 LO+  (lead-off detect)
 #define PIN_ECG_LO_N   21   // AD8232 LO-  (lead-off detect)
-#define PIN_BUZZER     47   // buzzer +, other leg to GND
+#define PIN_TEMP_DO   39   // digital temperature module DO (output). Power the module from 3.3V.
+#define PIN_BUZZER     47  // buzzer +, other leg to GND
 #define PIN_BUTTON     38   // push button to GND (internal pull-up)
 
 // ---------- Enable / disable sensors (a sensor that is disabled or missing just reports null) ----------
@@ -37,6 +38,20 @@
 #define USE_MAX30102    1   // finger heart rate          (I2C 0x57, library "SparkFun MAX3010x")
 #define USE_PULSE       1   // Pulse Sensor Amped heart rate (analog, 500 Hz)
 #define USE_ECG         1   // AD8232 ECG                 (analog + lead-off pins)
+#define USE_KY028       1   // digital temperature module (GPIO3, DO)
+
+// ---------- Digital temperature module (RBD-2084, LM393 + thermistor) ----------
+// DO is HIGH/LOW only. Set the trip temperature with the blue potentiometer; DO = HIGH when warmer than it.
+#define PIN_TEMP_AO        3      // module AO (analog out) -> degrees C. Do NOT use GPIO4: it is the camera data line.
+#define TEMP_WARM_C        31.0f  // "warm / skin contact" above this temperature
+#define TEMP_R_FIXED       10000.0f  // module's fixed resistor, ohms
+#define TEMP_R0            10000.0f  // NTC resistance at 25 C, ohms
+#define TEMP_BETA          3950.0f   // NTC beta constant
+#define TEMP_NTC_ON_VCC    1         // 1: NTC between VCC and AO, 0: between AO and GND (flip if it cools when warmed)
+#define TEMP_OFFSET_C      0.0f      // calibration against a reference thermometer
+#define TEMP_ACTIVE_HIGH   true   // true: HIGH = "warm", false: LOW = "warm"
+#define TEMP_SAMPLE_MS     200    // read interval
+#define TEMP_STABLE_COUNT  3      // equal reads in a row before the state changes (debounce)
 
 // ---------- Camera image ----------
 #define IMAGE_FRAME_SIZE   FRAMESIZE_VGA   // 640x480. The model resizes to 224/288 px anyway.

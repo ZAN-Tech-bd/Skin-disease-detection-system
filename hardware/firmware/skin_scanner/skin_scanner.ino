@@ -1,7 +1,7 @@
 /*
   Skin Scanner / Health Monitor firmware - ESP32-S3 CAM + body sensors, talks to the PC over the serial port.
 
-  Sensors: GY-906 (MLX90614) skin temperature, MAX30102 finger pulse, Pulse Sensor Amped, AD8232 ECG,
+  Sensors: GY-906 (MLX90614) skin temperature, digital temperature module (GPIO3, "temp_hot"), MAX30102 finger pulse, Pulse Sensor Amped, AD8232 ECG,
            buzzer, push button. Pins are in config.h.
 
   Arduino setup (Arduino-ESP32 core 3.x):
@@ -38,7 +38,7 @@ static WebServer server(80);
 MAX30105 max30;
 #endif
 
-#define FW_VERSION "2.0"
+#define FW_VERSION "2.1"
 
 static bool cameraOk = false;
 static unsigned long lastSensors = 0;
@@ -281,6 +281,47 @@ static void ecgService() {                           // 250 Hz, sent 50 samples 
 }
 #endif
 
+// ------------------------------------------------------------------ digital temperature module (LM393, DO -> GPIO3)
+// DO is HIGH/LOW only: it flips when the thermistor is warmer than the level set with the module's potentiometer.
+// "hot" = warmer than that level (a finger / skin on the sensor). Same logic as the working bench test sketch.
+#if USE_KY028
+static bool ky028Hot = false;                        // debounced state
+static bool ky028Known = false;                      // true after the first accepted reading
+static int ky028Raw = 0;
+static int ky028Cand = -1, ky028Stable = 0;
+static unsigned long ky028Last = 0;
+static float tempMv = NAN, tempC = NAN;                // raw millivolts at AO / temperature in degrees C
+static float tempCalc(float v) {                       // NTC Beta equation, NAN when out of range
+  const float VCC = 3300.0f;
+  if (v < 50 || v > VCC - 50) return NAN;
+  float r = TEMP_NTC_ON_VCC ? TEMP_R_FIXED * (VCC - v) / v : TEMP_R_FIXED * v / (VCC - v);
+  float t = 1.0f / (1.0f / 298.15f + logf(r / TEMP_R0) / TEMP_BETA) - 273.15f + TEMP_OFFSET_C;
+  return (t < -10 || t > 80) ? NAN : t;
+}
+static void tempAnalogService() {                      // 4 Hz
+  static unsigned long last = 0;
+  if (millis() - last < 250) return;
+  last = millis();
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_TEMP_AO);
+  tempMv = sum / 16.0f;
+  float t = tempCalc(tempMv);
+  if (isnan(t)) { tempC = NAN; return; }
+  tempC = isnan(tempC) ? t : tempC + (t - tempC) * 0.25f;
+}
+static void ky028Service() {
+  unsigned long now = millis();
+  if (now - ky028Last < TEMP_SAMPLE_MS) return;
+  ky028Last = now;
+  tempAnalogService();
+  ky028Raw = (!isnan(tempC) && tempC >= TEMP_WARM_C) ? 1 : 0;   // warm flag from the real temperature
+  int state = (TEMP_ACTIVE_HIGH ? (ky028Raw == HIGH) : (ky028Raw == LOW)) ? 1 : 0;
+  if (state == ky028Cand) { if (ky028Stable < TEMP_STABLE_COUNT) ky028Stable++; }
+  else { ky028Cand = state; ky028Stable = 1; }
+  if (ky028Stable >= TEMP_STABLE_COUNT) { ky028Hot = (ky028Cand == 1); ky028Known = true; }
+}
+#endif
+
 // ------------------------------------------------------------------ one-shot measurement
 // READY -> (finger on sensor) MEASURING for MEASURE_MS of good signal -> DONE (values stay fixed)
 // Double-click the button (or the RESET command) clears it for the next person.
@@ -372,6 +413,13 @@ static String buildSensors() {
 #if USE_MLX90614
   appendNum(j, "skin_temp_c", mlxRead(0x07), 1);
   appendNum(j, "ambient_ir_c", mlxRead(0x06), 1);
+#endif
+#if USE_KY028
+  appendNum(j, "temp_c", tempC, 1);
+  appendNum(j, "temp_mv", tempMv, 0);
+  j += String(",\"temp_hot\":") + (ky028Hot ? "true" : "false");
+  j += String(",\"temp_sensor_ok\":") + (ky028Known ? "true" : "false");
+  j += String(",\"temp_raw\":") + ky028Raw;
 #endif
 #if USE_MAX30102
   bool finger = maxOk && maxIr >= FINGER_IR_MIN;
@@ -477,6 +525,10 @@ void setup() {
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_PULSE_ADC, ADC_11db);
   analogSetPinAttenuation(PIN_ECG_ADC, ADC_11db);
+#if USE_KY028
+  pinMode(PIN_TEMP_AO, INPUT);
+  analogSetPinAttenuation(PIN_TEMP_AO, ADC_11db);
+#endif
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   Wire.setTimeOut(50);
@@ -511,6 +563,9 @@ void loop() {
 #endif
 #if USE_WIFI
   server.handleClient();
+#endif
+#if USE_KY028
+  ky028Service();
 #endif
   measureService();
   buttonService();
